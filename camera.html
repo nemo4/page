@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEMO | 이미지 편집 &amp; 포토 변환</title>
+  <meta name="description" content="브라우저에서 이미지 회전·반전·자르기·보정 및 스마트폰 카메라 EXIF 메타데이터를 적용해 JPEG로 다운로드합니다.">
+
+  <!-- PWA 매니페스트 및 아이콘 설정 -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo_192.png">
+  <meta name="theme-color" content="#212529">
+
+  <!-- Bootstrap 5.3 (커스텀 CSS 0줄) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <!-- JPEG EXIF 쓰기(piexifjs), ZIP 압축(JSZip), 지도 선택(Leaflet) -->
+  <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+  <link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
+</head>
+<body class="d-flex flex-column min-vh-100 bg-dark">
+
+  <!-- 공용 SVG 심볼 -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="d-none" aria-hidden="true">
+    <symbol id="nemo-logo" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#000" />
+      <rect x="7" y="7" width="86" height="86" fill="none" stroke="#fff" stroke-width="6" />
+      <line x1="50" y1="7" x2="50" y2="93" stroke="#fff" stroke-width="5" />
+      <line x1="7" y1="50" x2="93" y2="50" stroke="#fff" stroke-width="5" />
+      <path d="M 20 42 L 20 18 L 36 34 L 36 18" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
+      <path d="M 80 18 L 61 18 L 61 42 L 80 42 M 61 30 L 76 30" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
+      <path d="M 20 82 L 20 58 L 28 70 L 36 58 L 36 82" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
+      <rect x="61" y="58" width="19" height="24" fill="none" stroke="#fff" stroke-width="5.5" />
+    </symbol>
+  </svg>
+
+  <!-- Header (Navbar) -->
+  <header class="sticky-top border-bottom bg-body-tertiary">
+    <nav class="navbar navbar-expand-md py-2">
+      <div class="container" style="max-width: 920px;">
+        <a href="./" class="navbar-brand d-flex align-items-center gap-2">
+          <svg width="32" height="32" class="rounded border" aria-hidden="true"><use href="#nemo-logo" /></svg>
+          <span class="lh-1">
+            <strong class="d-block fs-6">NEMO</strong>
+            <small class="text-body-secondary fs-6" style="--bs-text-opacity: .75; font-size: .7rem !important;">UTILITY HUB</small>
+          </span>
+        </a>
+
+        <div class="d-flex align-items-center gap-2 order-md-3">
+          <span class="badge rounded-pill text-bg-success bg-opacity-25 text-success-emphasis border border-success-subtle">● READY</span>
+          <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="메뉴 열기">
+            <span class="navbar-toggler-icon"></span>
+          </button>
+        </div>
+
+        <div class="collapse navbar-collapse order-md-2" id="mainNav">
+          <ul class="navbar-nav ms-md-4 gap-md-1">
+            <li class="nav-item"><a class="nav-link" href="./">탈출 링크</a></li>
+            <li class="nav-item"><a class="nav-link" href="./exif.html">메타데이터</a></li>
+            <li class="nav-item"><a class="nav-link active" href="./camera.html">이미지 편집</a></li>
+            <li class="nav-item"><a class="nav-link" href="./#roadmap">도구 목록</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container flex-grow-1 py-5" style="max-width: 900px;">
+    <section class="text-center mb-4">
+      <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">IMAGE EDITOR &amp; PHOTO EXIF</span></div>
+      <h1 class="display-6 fw-bold mb-2">이미지 편집 · 포토 변환기</h1>
+      <p class="text-body-secondary mx-auto mb-0" style="max-width: 580px;">
+        브라우저에서 이미지를 회전·자르기·색감 보정하고, 필요 시 스마트폰 카메라 EXIF 메타데이터까지 입혀 JPEG 사진으로 저장합니다.
+      </p>
+    </section>
+
+    <!-- STEP 01: 이미지 업로드 -->
+    <section class="card bg-body-secondary border-success-subtle shadow-lg mb-4" aria-labelledby="upload-title">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="badge text-bg-success">STEP 01 · 이미지 선택</span>
+          <span class="badge text-bg-secondary bg-opacity-25 text-body-secondary">LOCAL ONLY · PNG · WebP · JPG</span>
+        </div>
+        <h2 class="h5 fw-bold mb-1" id="upload-title">편집 / 변환할 이미지 업로드</h2>
+        <p class="text-body-secondary small mb-3">1장을 올려 바로 편집·저장하거나, 여러 장을 올려 일괄 편집·EXIF 변환할 수 있습니다.</p>
+
+        <label
+          id="dropZone"
+          for="fileInput"
+          class="d-block border border-2 border-secondary-subtle rounded-3 p-4 text-center bg-body-tertiary mb-3"
+          role="button"
+          tabindex="0"
+        >
+          <div class="fw-semibold mb-1">여기를 클릭하거나 이미지 파일들을 끌어다 놓으세요</div>
+          <div class="small text-body-secondary">서버로 전송되지 않고 내 기기 안에서만 처리됩니다.</div>
+          <input type="file" id="fileInput" class="d-none" accept="image/*" multiple />
+        </label>
+
+        <div id="statusAlert" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+        <div id="queueWrap" class="d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <span class="small fw-semibold" id="queueCountText">0개 파일 대기 중</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="clearQueueBtn">목록 비우기</button>
+          </div>
+
+          <div class="table-responsive border rounded mb-3" style="max-height: 220px;">
+            <table class="table table-dark table-hover table-sm align-middle mb-0">
+              <thead class="sticky-top bg-dark">
+                <tr class="text-body-secondary small">
+                  <th>원본 파일</th>
+                  <th>출력 파일명</th>
+                  <th style="width: 165px;">적용 촬영일</th>
+                  <th style="width: 100px;">상태</th>
+                </tr>
+              </thead>
+              <tbody id="queueTableBody" class="small"></tbody>
+            </table>
+          </div>
+
+          <div id="progressWrap" class="progress mb-3 d-none" style="height: 20px;">
+            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%;">0%</div>
+          </div>
+
+          <button type="button" id="convertBtn" class="btn btn-success w-100 fw-bold py-2">
+            편집 적용 및 다운로드
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 02: 이미지 편집 (Canvas 실시간 미리보기) -->
+    <section class="card bg-body-secondary shadow-sm mb-4" aria-labelledby="editor-title">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="badge text-bg-info bg-opacity-25 text-info-emphasis border border-info-subtle">STEP 02 · 이미지 편집</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="resetEditBtn">편집 초기화</button>
+        </div>
+        <h2 class="h5 fw-bold mb-3" id="editor-title">회전 · 자르기 · 크기 · 보정</h2>
+
+        <div class="row g-4 align-items-start">
+          <!-- 실시간 미리보기 Canvas -->
+          <div class="col-md-5 text-center">
+            <div class="p-2 rounded border bg-dark d-flex align-items-center justify-content-center" style="min-height: 240px;">
+              <canvas id="editPreviewCanvas" class="img-fluid rounded d-none" style="max-height: 300px;"></canvas>
+              <span id="previewPlaceholder" class="small text-body-secondary">이미지를 업로드하면 실시간 미리보기가 표시됩니다.</span>
+            </div>
+            <div class="small font-monospace text-info-emphasis mt-2" id="outputDimText">출력 해상도: -</div>
+          </div>
+
+          <!-- 편집 컨트롤 -->
+          <div class="col-md-7 small">
+            <!-- 회전 / 반전 -->
+            <div class="mb-3">
+              <div class="text-body-secondary fw-semibold mb-1">회전 및 반전</div>
+              <div class="d-flex flex-wrap gap-1">
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="rotLeftBtn">↺ 90° 왼쪽</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="rotRightBtn">↻ 90° 오른쪽</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="flipHBtn">⇄ 좌우 반전</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="flipVBtn">⇅ 상하 반전</button>
+              </div>
+            </div>
+
+            <!-- 비율 크롭 & 상하 여백 잘라내기 -->
+            <div class="row g-2 mb-3">
+              <div class="col-sm-6">
+                <label class="form-label text-body-secondary fw-semibold mb-1" for="cropRatioSelect">비율 자르기 (중앙)</label>
+                <select id="cropRatioSelect" class="form-select form-select-sm">
+                  <option value="orig" selected>원본 비율 유지</option>
+                  <option value="4:3">4:3 (가로 카메라)</option>
+                  <option value="3:4">3:4 (세로 카메라)</option>
+                  <option value="1:1">1:1 (정사각형)</option>
+                  <option value="16:9">16:9 (와이드)</option>
+                </select>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label text-body-secondary fw-semibold mb-1" for="maxSizeSelect">해상도 크기 조절</label>
+                <select id="maxSizeSelect" class="form-select form-select-sm">
+                  <option value="0" selected>원본 해상도 유지</option>
+                  <option value="2560">긴 변 최대 2560px</option>
+                  <option value="1920">긴 변 최대 1920px (FHD)</option>
+                  <option value="1280">긴 변 최대 1280px (HD)</option>
+                  <option value="800">긴 변 최대 800px</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label text-body-secondary mb-1" for="trimTopPct">상단 자르기 (% · 상태바 제거)</label>
+                <input type="number" id="trimTopPct" class="form-control form-control-sm" value="0" min="0" max="40" step="1" />
+              </div>
+              <div class="col-6">
+                <label class="form-label text-body-secondary mb-1" for="trimBottomPct">하단 자르기 (% · 네비바 제거)</label>
+                <input type="number" id="trimBottomPct" class="form-control form-control-sm" value="0" min="0" max="40" step="1" />
+              </div>
+            </div>
+
+            <!-- 밝기 / 대비 / 흑백 / JPEG 화질 -->
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label text-body-secondary d-flex justify-content-between mb-1" for="brightnessRange">
+                  <span>밝기</span><span id="brightnessVal">100%</span>
+                </label>
+                <input type="range" class="form-range" id="brightnessRange" min="50" max="150" value="100" />
+              </div>
+              <div class="col-6">
+                <label class="form-label text-body-secondary d-flex justify-content-between mb-1" for="contrastRange">
+                  <span>대비</span><span id="contrastVal">100%</span>
+                </label>
+                <input type="range" class="form-range" id="contrastRange" min="50" max="150" value="100" />
+              </div>
+            </div>
+
+            <div class="row g-2 align-items-center">
+              <div class="col-6">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" id="grayscaleCheck" />
+                  <label class="form-check-label" for="grayscaleCheck">흑백 필터</label>
+                </div>
+              </div>
+              <div class="col-6">
+                <label class="form-label text-body-secondary d-flex justify-content-between mb-1" for="qualityRange">
+                  <span>JPG 화질</span><span id="qualityVal">95%</span>
+                </label>
+                <input type="range" class="form-range" id="qualityRange" min="60" max="100" value="95" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 03: 스마트폰 카메라 EXIF 설정 -->
+    <section class="card bg-body-secondary border-primary-subtle shadow-sm" aria-labelledby="preset-title">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <span class="badge text-bg-primary">STEP 03 · 카메라 EXIF 입히기</span>
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="enableExifCheck" checked />
+            <label class="form-check-label small fw-bold" for="enableExifCheck">카메라 EXIF 메타데이터 적용</label>
+          </div>
+        </div>
+        <h2 class="h5 fw-bold mb-3" id="preset-title">스마트폰 촬영 정보 프리셋 (선택)</h2>
+
+        <div id="exifConfigBody">
+          <!-- 기기 프리셋 카드 -->
+          <div class="row row-cols-2 row-cols-md-4 g-2 mb-3" id="presetGrid">
+            <div class="col">
+              <button type="button" class="btn btn-outline-primary active w-100 h-100 text-start p-3 preset-card" data-device="s22u">
+                <div class="small text-body-secondary">Samsung</div>
+                <div class="fw-bold">Galaxy S22 Ultra</div>
+                <div class="font-monospace text-body-secondary" style="font-size: 11px;">SM-S908N · f/1.8</div>
+              </button>
+            </div>
+            <div class="col">
+              <button type="button" class="btn btn-outline-primary w-100 h-100 text-start p-3 preset-card" data-device="s24u">
+                <div class="small text-body-secondary">Samsung</div>
+                <div class="fw-bold">Galaxy S24 Ultra</div>
+                <div class="font-monospace text-body-secondary" style="font-size: 11px;">SM-S928N · f/1.7</div>
+              </button>
+            </div>
+            <div class="col">
+              <button type="button" class="btn btn-outline-primary w-100 h-100 text-start p-3 preset-card" data-device="ip15p">
+                <div class="small text-body-secondary">Apple</div>
+                <div class="fw-bold">iPhone 15 Pro</div>
+                <div class="font-monospace text-body-secondary" style="font-size: 11px;">24mm · f/1.78</div>
+              </button>
+            </div>
+            <div class="col">
+              <button type="button" class="btn btn-outline-primary w-100 h-100 text-start p-3 preset-card" data-device="ip16p">
+                <div class="small text-body-secondary">Apple</div>
+                <div class="fw-bold">iPhone 16 Pro</div>
+                <div class="font-monospace text-body-secondary" style="font-size: 11px;">24mm · f/1.78</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- 세부 EXIF 값 -->
+          <div class="p-3 rounded border bg-body-tertiary mb-3">
+            <div class="row g-2 small">
+              <div class="col-md-4">
+                <label class="form-label text-body-secondary mb-1" for="fieldMake">제조사 (Make)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="fieldMake" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-body-secondary mb-1" for="fieldModel">모델명 (Model)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="fieldModel" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-body-secondary mb-1" for="fieldSoftware">소프트웨어 (Software)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="fieldSoftware" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-body-secondary mb-1" for="fieldLens">렌즈 모델 (LensModel)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="fieldLens" />
+              </div>
+              <div class="col-6 col-md-2">
+                <label class="form-label text-body-secondary mb-1" for="fieldFNumber">조리개 (f/)</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="fieldFNumber" />
+              </div>
+              <div class="col-6 col-md-2">
+                <label class="form-label text-body-secondary mb-1" for="fieldExposure">셔터속도</label>
+                <input type="text" class="form-control form-control-sm font-monospace" id="fieldExposure" />
+              </div>
+              <div class="col-6 col-md-2">
+                <label class="form-label text-body-secondary mb-1" for="fieldIso">ISO</label>
+                <input type="number" class="form-control form-control-sm font-monospace" id="fieldIso" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 촬영 일시 · GPS · 파일명 옵션 -->
+          <div class="row g-3 small">
+            <div class="col-md-4">
+              <div class="p-3 rounded border bg-body-tertiary h-100">
+                <div class="fw-bold mb-2">촬영 일시 기준</div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="dateMode" id="dateFile" value="file" checked />
+                  <label class="form-check-label" for="dateFile">파일 수정 시간 사용</label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="dateMode" id="dateNow" value="now" />
+                  <label class="form-check-label" for="dateNow">현재 시각 사용</label>
+                </div>
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="radio" name="dateMode" id="dateCustom" value="custom" />
+                  <label class="form-check-label" for="dateCustom">직접 지정</label>
+                </div>
+                <input type="datetime-local" step="1" class="form-control form-control-sm d-none" id="customDateInput" />
+              </div>
+            </div>
+
+            <div class="col-md-4">
+              <div class="p-3 rounded border bg-body-tertiary h-100">
+                <div class="fw-bold mb-2">GPS 위치 (선택)</div>
+                <div class="font-monospace text-info-emphasis mb-2" id="gpsSummary">위치 정보 미포함</div>
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-sm btn-outline-info flex-grow-1" id="openMapBtn">지도에서 선택</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="clearGpsBtn">제거</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-4">
+              <div class="p-3 rounded border bg-body-tertiary h-100">
+                <div class="fw-bold mb-2">저장 파일명 규칙</div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="nameMode" id="nameKeep" value="keep" checked />
+                  <label class="form-check-label" for="nameKeep">원본 파일명 유지 (.jpg)</label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="nameMode" id="nameCamera" value="camera" />
+                  <label class="form-check-label" for="nameCamera">기기 스타일 (날짜 / IMG_)</label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- GPS 지도 선택 모달 -->
+  <div class="modal fade" id="gpsMapModal" tabindex="-1" aria-labelledby="gpsMapModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content bg-body-secondary">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold" id="gpsMapModalLabel">촬영 위치(GPS) 선택</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+        </div>
+        <div class="modal-body">
+          <form id="mapSearchForm" class="input-group input-group-sm mb-2">
+            <input type="text" id="mapSearchInput" class="form-control" placeholder="장소 또는 주소 검색 (예: 서울 시청, 강남역)" aria-label="장소 검색" />
+            <button type="submit" class="btn btn-outline-primary">검색</button>
+          </form>
+          <div id="mapSearchStatus" class="small text-body-secondary mb-2">지도를 클릭하거나 마커를 드래그하여 좌표를 선택하세요.</div>
+          <div id="gpsLeafletMap" class="rounded border w-100 bg-dark" style="height: 360px;"></div>
+        </div>
+        <div class="modal-footer justify-content-between">
+          <span class="small font-monospace text-info-emphasis" id="mapPickedCoord">위도: -, 경도: -</span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">취소</button>
+            <button type="button" class="btn btn-sm btn-primary fw-semibold" id="applyMapGpsBtn">이 위치로 적용</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="border-top bg-body-tertiary py-4 text-center text-body-secondary small">
+    <div class="container d-flex flex-column align-items-center gap-2">
+      <svg width="24" height="24" class="rounded border opacity-75" aria-hidden="true"><use href="#nemo-logo" /></svg>
+      <span>© NEMO Studio. All rights reserved.</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+          console.error('SW Error:', err);
+        });
+      }
+
+      const DEVICE_PRESETS = {
+        s22u: {
+          style: 'galaxy', make: 'samsung', model: 'SM-S908N', software: 'S908NKSU3DWL1',
+          lensMake: '', lensModel: 'Samsung Galaxy S22 Ultra Rear Wide Camera',
+          fNumber: '1.8', exposure: '1/120', iso: 100, focalLength: '6.4', focal35: 23
+        },
+        s24u: {
+          style: 'galaxy', make: 'samsung', model: 'SM-S928N', software: 'S928NKSU2AXE1',
+          lensMake: '', lensModel: 'Samsung Galaxy S24 Ultra Rear Wide Camera',
+          fNumber: '1.7', exposure: '1/125', iso: 80, focalLength: '6.3', focal35: 24
+        },
+        ip15p: {
+          style: 'iphone', make: 'Apple', model: 'iPhone 15 Pro', software: '17.5.1',
+          lensMake: 'Apple', lensModel: 'iPhone 15 Pro back triple camera 6.765mm f/1.78',
+          fNumber: '1.78', exposure: '1/125', iso: 64, focalLength: '6.765', focal35: 24
+        },
+        ip16p: {
+          style: 'iphone', make: 'Apple', model: 'iPhone 16 Pro', software: '18.1',
+          lensMake: 'Apple', lensModel: 'iPhone 16 Pro back triple camera 6.765mm f/1.78',
+          fNumber: '1.78', exposure: '1/120', iso: 50, focalLength: '6.765', focal35: 24
+        }
+      };
+
+      let activeDeviceKey = 's22u';
+      let selectedGps = null;
+      let queueItems = []; // { file, imgEl, statusText, statusClass }
+      let previewIndex = 0;
+
+      // 편집 상태
+      const editState = {
+        rotate: 0,      // 0, 90, 180, 270
+        flipH: false,
+        flipV: false,
+        cropRatio: 'orig',
+        maxSize: 0,
+        trimTopPct: 0,
+        trimBottomPct: 0,
+        brightness: 100,
+        contrast: 100,
+        grayscale: false,
+        quality: 95
+      };
+
+      // DOM 참조
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+      const statusAlert = document.getElementById('statusAlert');
+      const queueWrap = document.getElementById('queueWrap');
+      const queueCountText = document.getElementById('queueCountText');
+      const queueTableBody = document.getElementById('queueTableBody');
+      const clearQueueBtn = document.getElementById('clearQueueBtn');
+      const progressWrap = document.getElementById('progressWrap');
+      const progressBar = document.getElementById('progressBar');
+      const convertBtn = document.getElementById('convertBtn');
+
+      const editPreviewCanvas = document.getElementById('editPreviewCanvas');
+      const previewPlaceholder = document.getElementById('previewPlaceholder');
+      const outputDimText = document.getElementById('outputDimText');
+      const resetEditBtn = document.getElementById('resetEditBtn');
+      const cropRatioSelect = document.getElementById('cropRatioSelect');
+      const maxSizeSelect = document.getElementById('maxSizeSelect');
+      const trimTopPct = document.getElementById('trimTopPct');
+      const trimBottomPct = document.getElementById('trimBottomPct');
+      const brightnessRange = document.getElementById('brightnessRange');
+      const brightnessVal = document.getElementById('brightnessVal');
+      const contrastRange = document.getElementById('contrastRange');
+      const contrastVal = document.getElementById('contrastVal');
+      const grayscaleCheck = document.getElementById('grayscaleCheck');
+      const qualityRange = document.getElementById('qualityRange');
+      const qualityVal = document.getElementById('qualityVal');
+
+      const enableExifCheck = document.getElementById('enableExifCheck');
+      const exifConfigBody = document.getElementById('exifConfigBody');
+      const fieldMake = document.getElementById('fieldMake');
+      const fieldModel = document.getElementById('fieldModel');
+      const fieldSoftware = document.getElementById('fieldSoftware');
+      const fieldLens = document.getElementById('fieldLens');
+      const fieldFNumber = document.getElementById('fieldFNumber');
+      const fieldExposure = document.getElementById('fieldExposure');
+      const fieldIso = document.getElementById('fieldIso');
+      const customDateInput = document.getElementById('customDateInput');
+      const gpsSummary = document.getElementById('gpsSummary');
+      const openMapBtn = document.getElementById('openMapBtn');
+      const clearGpsBtn = document.getElementById('clearGpsBtn');
+
+      function showAlert(msg) {
+        if (!msg) {
+          statusAlert.textContent = '';
+          statusAlert.classList.add('d-none');
+          return;
+        }
+        statusAlert.textContent = msg;
+        statusAlert.classList.remove('d-none');
+      }
+
+      function loadImageElement(file) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            resolve(img);
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error('이미지 로드 실패'));
+          };
+          img.src = url;
+        });
+      }
+
+      // 이미지 편집 파이프라인 (회전/반전 -> 상하 트림 -> 비율 크롭 -> 리사이즈 -> 필터)
+      function renderEditedCanvas(img, targetCanvas) {
+        const iw = img.naturalWidth;
+        const ih = img.naturalHeight;
+
+        const topCut = Math.min(40, Math.max(0, editState.trimTopPct)) / 100;
+        const botCut = Math.min(40, Math.max(0, editState.trimBottomPct)) / 100;
+        const srcY = Math.round(ih * topCut);
+        const srcH = Math.max(1, Math.round(ih * (1 - topCut - botCut)));
+        const srcX = 0;
+        const srcW = iw;
+
+        // 회전 반영된 1차 크기
+        const isRotated90 = editState.rotate === 90 || editState.rotate === 270;
+        const rotW = isRotated90 ? srcH : srcW;
+        const rotH = isRotated90 ? srcW : srcH;
+
+        // 1차 임시 캔버스에 트림+회전+반전+필터 적용
+        const stage1 = document.createElement('canvas');
+        stage1.width = rotW;
+        stage1.height = rotH;
+        const ctx1 = stage1.getContext('2d');
+        ctx1.fillStyle = '#000000';
+        ctx1.fillRect(0, 0, rotW, rotH);
+
+        ctx1.save();
+        ctx1.translate(rotW / 2, rotH / 2);
+        ctx1.rotate((editState.rotate * Math.PI) / 180);
+        ctx1.scale(editState.flipH ? -1 : 1, editState.flipV ? -1 : 1);
+        ctx1.filter = `brightness(${editState.brightness}%) contrast(${editState.contrast}%)${editState.grayscale ? ' grayscale(100%)' : ''}`;
+        ctx1.drawImage(img, srcX, srcY, srcW, srcH, -srcW / 2, -srcH / 2, srcW, srcH);
+        ctx1.restore();
+
+        // 비율 중앙 크롭 계산
+        let cropX = 0, cropY = 0, cropW = rotW, cropH = rotH;
+        if (editState.cropRatio !== 'orig') {
+          const [rw, rh] = editState.cropRatio.split(':').map(Number);
+          const targetRatio = rw / rh;
+          const currentRatio = rotW / rotH;
+          if (currentRatio > targetRatio) {
+            cropW = Math.max(1, Math.round(rotH * targetRatio));
+            cropX = Math.round((rotW - cropW) / 2);
+          } else if (currentRatio < targetRatio) {
+            cropH = Math.max(1, Math.round(rotW / targetRatio));
+            cropY = Math.round((rotH - cropH) / 2);
+          }
+        }
+
+        // 최대 해상도 리사이즈 계산
+        let outW = cropW;
+        let outH = cropH;
+        if (editState.maxSize > 0) {
+          const maxSide = Math.max(cropW, cropH);
+          if (maxSide > editState.maxSize) {
+            const ratio = editState.maxSize / maxSide;
+            outW = Math.max(1, Math.round(cropW * ratio));
+            outH = Math.max(1, Math.round(cropH * ratio));
+          }
+        }
+
+        targetCanvas.width = outW;
+        targetCanvas.height = outH;
+        const ctxOut = targetCanvas.getContext('2d');
+        ctxOut.drawImage(stage1, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
+        return { width: outW, height: outH };
+      }
+
+      function updateLivePreview() {
+        const item = queueItems[previewIndex];
+        if (!item || !item.imgEl) {
+          editPreviewCanvas.classList.add('d-none');
+          previewPlaceholder.classList.remove('d-none');
+          outputDimText.textContent = '출력 해상도: -';
+          return;
+        }
+        editPreviewCanvas.classList.remove('d-none');
+        previewPlaceholder.classList.add('d-none');
+        const dim = renderEditedCanvas(item.imgEl, editPreviewCanvas);
+        outputDimText.textContent = `출력 해상도: ${dim.width} × ${dim.height} px`;
+      }
+
+      function applyPresetToFields(key) {
+        activeDeviceKey = key;
+        const p = DEVICE_PRESETS[key];
+        fieldMake.value = p.make;
+        fieldModel.value = p.model;
+        fieldSoftware.value = p.software;
+        fieldLens.value = p.lensModel;
+        fieldFNumber.value = p.fNumber;
+        fieldExposure.value = p.exposure;
+        fieldIso.value = String(p.iso);
+
+        document.querySelectorAll('.preset-card').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.device === key);
+        });
+        renderQueue();
+      }
+
+      function formatExifDate(d) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}:${pad(d.getMonth() + 1)}:${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function formatCompactDate(d) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      }
+
+      function getTargetDate(file) {
+        const mode = document.querySelector('input[name="dateMode"]:checked')?.value || 'file';
+        if (mode === 'now') return new Date();
+        if (mode === 'custom' && customDateInput.value) {
+          const parsed = new Date(customDateInput.value);
+          if (!Number.isNaN(parsed.getTime())) return parsed;
+        }
+        return new Date(file.lastModified || Date.now());
+      }
+
+      function getOutputFileName(file, index, dateObj) {
+        const nameMode = document.querySelector('input[name="nameMode"]:checked')?.value || 'keep';
+        if (enableExifCheck.checked && nameMode === 'camera') {
+          const style = DEVICE_PRESETS[activeDeviceKey]?.style || 'galaxy';
+          if (style === 'iphone') return `IMG_${String(1000 + index)}.JPG`;
+          return `${formatCompactDate(dateObj)}${queueItems.length > 1 ? `_${index + 1}` : ''}.jpg`;
+        }
+        return file.name.replace(/\.[^.]+$/, '') + '.jpg';
+      }
+
+      function toRational(rawStr) {
+        const s = String(rawStr).trim();
+        const frac = s.match(/^(\d+)\s*\/\s*(\d+)$/);
+        if (frac) return [parseInt(frac[1], 10), Math.max(1, parseInt(frac[2], 10))];
+        const num = Number(s);
+        if (!Number.isFinite(num) || num <= 0) return [1, 1];
+        const dec = s.match(/\.(\d+)/);
+        const scale = dec ? Math.pow(10, Math.min(dec[1].length, 4)) : 1;
+        return [Math.round(num * scale), scale];
+      }
+
+      function degToDmsRational(deg) {
+        const abs = Math.abs(deg);
+        const d = Math.floor(abs);
+        const minFloat = (abs - d) * 60;
+        const m = Math.floor(minFloat);
+        const s = Math.round((minFloat - m) * 60 * 10000);
+        return [[d, 1], [m, 1], [s, 10000]];
+      }
+
+      function dataUrlToUint8Array(dataUrl) {
+        const base64 = dataUrl.split(',')[1];
+        const bin = atob(base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
+      function buildCameraExifBytes(dateObj) {
+        const { ImageIFD, ExifIFD, GPSIFD } = window.piexif;
+        const preset = DEVICE_PRESETS[activeDeviceKey];
+        const dateStr = formatExifDate(dateObj);
+
+        const exifObj = {
+          '0th': {
+            [ImageIFD.Make]: fieldMake.value.trim() || preset.make,
+            [ImageIFD.Model]: fieldModel.value.trim() || preset.model,
+            [ImageIFD.Software]: fieldSoftware.value.trim() || preset.software,
+            [ImageIFD.Orientation]: 1,
+            [ImageIFD.DateTime]: dateStr
+          },
+          'Exif': {
+            [ExifIFD.DateTimeOriginal]: dateStr,
+            [ExifIFD.DateTimeDigitized]: dateStr,
+            [ExifIFD.FNumber]: toRational(fieldFNumber.value || preset.fNumber),
+            [ExifIFD.ExposureTime]: toRational(fieldExposure.value || preset.exposure),
+            [ExifIFD.ISOSpeedRatings]: Math.max(1, parseInt(fieldIso.value, 10) || preset.iso),
+            [ExifIFD.FocalLength]: toRational(preset.focalLength),
+            [ExifIFD.FocalLengthIn35mmFilm]: preset.focal35,
+            [ExifIFD.LensModel]: fieldLens.value.trim() || preset.lensModel
+          },
+          'GPS': {}
+        };
+
+        if (preset.lensMake) exifObj['Exif'][ExifIFD.LensMake] = preset.lensMake;
+
+        if (selectedGps) {
+          exifObj['GPS'][GPSIFD.GPSLatitudeRef] = selectedGps.lat >= 0 ? 'N' : 'S';
+          exifObj['GPS'][GPSIFD.GPSLatitude] = degToDmsRational(selectedGps.lat);
+          exifObj['GPS'][GPSIFD.GPSLongitudeRef] = selectedGps.lon >= 0 ? 'E' : 'W';
+          exifObj['GPS'][GPSIFD.GPSLongitude] = degToDmsRational(selectedGps.lon);
+        }
+
+        return window.piexif.dump(exifObj);
+      }
+
+      function renderQueue() {
+        if (queueItems.length === 0) {
+          queueWrap.classList.add('d-none');
+          return;
+        }
+        queueWrap.classList.remove('d-none');
+        queueCountText.textContent = `총 ${queueItems.length}개 이미지 대기 중 (행 클릭 시 미리보기 전환)`;
+        convertBtn.textContent = queueItems.length === 1
+          ? '편집 적용 및 JPG 다운로드'
+          : `편집 일괄 적용 및 ZIP 다운로드 (${queueItems.length}개)`;
+
+        queueTableBody.innerHTML = '';
+        const fragment = document.createDocumentFragment();
+
+        queueItems.forEach((item, idx) => {
+          const tr = document.createElement('tr');
+          if (idx === previewIndex) tr.classList.add('table-active');
+          tr.style.cursor = 'pointer';
+          tr.addEventListener('click', () => {
+            previewIndex = idx;
+            renderQueue();
+            updateLivePreview();
+          });
+
+          const d = getTargetDate(item.file);
+
+          const tdOrig = document.createElement('td');
+          tdOrig.className = 'text-break';
+          tdOrig.textContent = item.file.name;
+
+          const tdOut = document.createElement('td');
+          tdOut.className = 'font-monospace text-info-emphasis text-break';
+          tdOut.textContent = getOutputFileName(item.file, idx, d);
+
+          const tdDate = document.createElement('td');
+          tdDate.className = 'font-monospace text-body-secondary';
+          tdDate.textContent = enableExifCheck.checked ? formatExifDate(d) : 'EXIF 미적용';
+
+          const tdStatus = document.createElement('td');
+          const st = document.createElement('span');
+          st.className = `small ${item.statusClass}`;
+          st.textContent = item.statusText;
+          tdStatus.appendChild(st);
+
+          tr.append(tdOrig, tdOut, tdDate, tdStatus);
+          fragment.appendChild(tr);
+        });
+
+        queueTableBody.appendChild(fragment);
+      }
+
+      async function addFiles(fileList) {
+        showAlert('');
+        for (const file of Array.from(fileList || [])) {
+          if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name)) continue;
+          try {
+            const imgEl = await loadImageElement(file);
+            queueItems.push({ file, imgEl, statusText: '대기', statusClass: 'text-body-secondary' });
+          } catch {
+            showAlert(`${file.name} 파일을 이미지로 열 수 없습니다.`);
+          }
+        }
+        renderQueue();
+        updateLivePreview();
+      }
+
+      // 편집 이벤트 바인딩
+      document.getElementById('rotLeftBtn').addEventListener('click', () => {
+        editState.rotate = (editState.rotate + 270) % 360;
+        updateLivePreview();
+      });
+      document.getElementById('rotRightBtn').addEventListener('click', () => {
+        editState.rotate = (editState.rotate + 90) % 360;
+        updateLivePreview();
+      });
+      document.getElementById('flipHBtn').addEventListener('click', () => {
+        editState.flipH = !editState.flipH;
+        updateLivePreview();
+      });
+      document.getElementById('flipVBtn').addEventListener('click', () => {
+        editState.flipV = !editState.flipV;
+        updateLivePreview();
+      });
+
+      cropRatioSelect.addEventListener('change', () => {
+        editState.cropRatio = cropRatioSelect.value;
+        updateLivePreview();
+      });
+      maxSizeSelect.addEventListener('change', () => {
+        editState.maxSize = Number(maxSizeSelect.value) || 0;
+        updateLivePreview();
+      });
+      trimTopPct.addEventListener('input', () => {
+        editState.trimTopPct = Number(trimTopPct.value) || 0;
+        updateLivePreview();
+      });
+      trimBottomPct.addEventListener('input', () => {
+        editState.trimBottomPct = Number(trimBottomPct.value) || 0;
+        updateLivePreview();
+      });
+      brightnessRange.addEventListener('input', () => {
+        editState.brightness = Number(brightnessRange.value);
+        brightnessVal.textContent = `${editState.brightness}%`;
+        updateLivePreview();
+      });
+      contrastRange.addEventListener('input', () => {
+        editState.contrast = Number(contrastRange.value);
+        contrastVal.textContent = `${editState.contrast}%`;
+        updateLivePreview();
+      });
+      grayscaleCheck.addEventListener('change', () => {
+        editState.grayscale = grayscaleCheck.checked;
+        updateLivePreview();
+      });
+      qualityRange.addEventListener('input', () => {
+        editState.quality = Number(qualityRange.value);
+        qualityVal.textContent = `${editState.quality}%`;
+      });
+
+      resetEditBtn.addEventListener('click', () => {
+        editState.rotate = 0;
+        editState.flipH = false;
+        editState.flipV = false;
+        editState.cropRatio = 'orig';
+        editState.maxSize = 0;
+        editState.trimTopPct = 0;
+        editState.trimBottomPct = 0;
+        editState.brightness = 100;
+        editState.contrast = 100;
+        editState.grayscale = false;
+        editState.quality = 95;
+
+        cropRatioSelect.value = 'orig';
+        maxSizeSelect.value = '0';
+        trimTopPct.value = '0';
+        trimBottomPct.value = '0';
+        brightnessRange.value = '100';
+        brightnessVal.textContent = '100%';
+        contrastRange.value = '100';
+        contrastVal.textContent = '100%';
+        grayscaleCheck.checked = false;
+        qualityRange.value = '95';
+        qualityVal.textContent = '95%';
+        updateLivePreview();
+      });
+
+      enableExifCheck.addEventListener('change', () => {
+        exifConfigBody.classList.toggle('d-none', !enableExifCheck.checked);
+        renderQueue();
+      });
+
+      document.querySelectorAll('.preset-card').forEach((btn) => {
+        btn.addEventListener('click', () => applyPresetToFields(btn.dataset.device));
+      });
+
+      document.querySelectorAll('input[name="dateMode"], input[name="nameMode"]').forEach((el) => {
+        el.addEventListener('change', () => {
+          const isCustom = document.getElementById('dateCustom').checked;
+          customDateInput.classList.toggle('d-none', !isCustom);
+          if (isCustom && !customDateInput.value) {
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            customDateInput.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+          }
+          renderQueue();
+        });
+      });
+
+      customDateInput.addEventListener('input', renderQueue);
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files) addFiles(e.target.files);
+        fileInput.value = '';
+      });
+
+      dropZone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-success');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-success');
+        });
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        if (e.dataTransfer?.files) addFiles(e.dataTransfer.files);
+      });
+
+      clearQueueBtn.addEventListener('click', () => {
+        queueItems = [];
+        previewIndex = 0;
+        showAlert('');
+        progressWrap.classList.add('d-none');
+        renderQueue();
+        updateLivePreview();
+      });
+
+      convertBtn.addEventListener('click', async () => {
+        showAlert('');
+        if (enableExifCheck.checked && !window.piexif) {
+          showAlert('EXIF 라이브러리(piexifjs)를 불러오지 못했습니다. 네트워크를 확인해주세요.');
+          return;
+        }
+        if (queueItems.length > 1 && !window.JSZip) {
+          showAlert('압축 라이브러리(JSZip)를 불러오지 못했습니다. 네트워크를 확인해주세요.');
+          return;
+        }
+        if (queueItems.length === 0) return;
+
+        convertBtn.disabled = true;
+        progressWrap.classList.remove('d-none');
+        progressBar.style.width = '0%';
+        progressBar.textContent = `0 / ${queueItems.length}`;
+
+        const workCanvas = document.createElement('canvas');
+        const results = [];
+
+        for (let i = 0; i < queueItems.length; i++) {
+          const item = queueItems[i];
+          try {
+            renderEditedCanvas(item.imgEl, workCanvas);
+            let jpegDataUrl = workCanvas.toDataURL('image/jpeg', editState.quality / 100);
+            const dateObj = getTargetDate(item.file);
+
+            if (enableExifCheck.checked) {
+              const exifBytes = buildCameraExifBytes(dateObj);
+              jpegDataUrl = window.piexif.insert(exifBytes, jpegDataUrl);
+            }
+
+            const bytes = dataUrlToUint8Array(jpegDataUrl);
+            const outName = getOutputFileName(item.file, i, dateObj);
+            results.push({ name: outName, bytes });
+            item.statusText = '완료 ✓';
+            item.statusClass = 'text-success';
+          } catch (err) {
+            console.error(err);
+            item.statusText = '실패';
+            item.statusClass = 'text-danger';
+          }
+
+          const pct = Math.round(((i + 1) / queueItems.length) * 100);
+          progressBar.style.width = `${pct}%`;
+          progressBar.textContent = `${i + 1} / ${queueItems.length}`;
+        }
+
+        renderQueue();
+
+        if (results.length === 1) {
+          const blob = new Blob([results[0].bytes], { type: 'image/jpeg' });
+          const dlUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = dlUrl;
+          a.download = results[0].name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+        } else if (results.length > 1) {
+          const zip = new window.JSZip();
+          for (const res of results) zip.file(res.name, res.bytes);
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          const dlUrl = URL.createObjectURL(zipBlob);
+          const a = document.createElement('a');
+          a.href = dlUrl;
+          a.download = `nemo_edited_${Date.now()}.zip`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+        } else {
+          showAlert('변환에 성공한 이미지가 없습니다.');
+        }
+
+        convertBtn.disabled = false;
+      });
+
+      // GPS 지도 모달
+      const gpsMapModalEl = document.getElementById('gpsMapModal');
+      const mapSearchForm = document.getElementById('mapSearchForm');
+      const mapSearchInput = document.getElementById('mapSearchInput');
+      const mapSearchStatus = document.getElementById('mapSearchStatus');
+      const mapPickedCoord = document.getElementById('mapPickedCoord');
+      const applyMapGpsBtn = document.getElementById('applyMapGpsBtn');
+
+      let gpsModalInstance = null;
+      let leafletMap = null;
+      let leafletMarker = null;
+      let pickedLat = 37.5665;
+      let pickedLon = 126.9780;
+
+      function updatePickedDisplay(lat, lon) {
+        pickedLat = lat;
+        pickedLon = lon;
+        mapPickedCoord.textContent = `위도: ${lat.toFixed(6)}, 경도: ${lon.toFixed(6)}`;
+      }
+
+      openMapBtn.addEventListener('click', () => {
+        if (!window.L || !window.bootstrap) {
+          showAlert('지도 라이브러리(Leaflet)를 불러오지 못했습니다.');
+          return;
+        }
+        const lat = selectedGps ? selectedGps.lat : 37.5665;
+        const lon = selectedGps ? selectedGps.lon : 126.9780;
+        updatePickedDisplay(lat, lon);
+        if (!gpsModalInstance) gpsModalInstance = new window.bootstrap.Modal(gpsMapModalEl);
+        gpsModalInstance.show();
+      });
+
+      gpsMapModalEl.addEventListener('shown.bs.modal', () => {
+        if (!window.L) return;
+        if (!leafletMap) {
+          leafletMap = window.L.map('gpsLeafletMap').setView([pickedLat, pickedLon], 14);
+          window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+          }).addTo(leafletMap);
+          leafletMarker = window.L.marker([pickedLat, pickedLon], { draggable: true }).addTo(leafletMap);
+          leafletMarker.on('dragend', () => {
+            const p = leafletMarker.getLatLng();
+            updatePickedDisplay(p.lat, p.lng);
+          });
+          leafletMap.on('click', (e) => {
+            updatePickedDisplay(e.latlng.lat, e.latlng.lng);
+            leafletMarker.setLatLng([e.latlng.lat, e.latlng.lng]);
+          });
+        } else {
+          leafletMarker.setLatLng([pickedLat, pickedLon]);
+          leafletMap.setView([pickedLat, pickedLon], Math.max(leafletMap.getZoom(), 14));
+        }
+        setTimeout(() => leafletMap.invalidateSize(), 50);
+      });
+
+      mapSearchForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const q = mapSearchInput.value.trim();
+        if (!q) return;
+        mapSearchStatus.textContent = '검색 중...';
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+          const list = await res.json();
+          if (Array.isArray(list) && list.length > 0) {
+            const lat = Number(list[0].lat);
+            const lon = Number(list[0].lon);
+            updatePickedDisplay(lat, lon);
+            if (leafletMarker) leafletMarker.setLatLng([lat, lon]);
+            if (leafletMap) leafletMap.setView([lat, lon], 15);
+            mapSearchStatus.textContent = `검색 결과: ${list[0].display_name}`;
+          } else {
+            mapSearchStatus.textContent = '검색 결과가 없습니다.';
+          }
+        } catch {
+          mapSearchStatus.textContent = '검색에 실패했습니다. 지도를 직접 클릭하세요.';
+        }
+      });
+
+      applyMapGpsBtn.addEventListener('click', () => {
+        selectedGps = { lat: pickedLat, lon: pickedLon };
+        gpsSummary.textContent = `${pickedLat.toFixed(6)}, ${pickedLon.toFixed(6)}`;
+        clearGpsBtn.classList.remove('d-none');
+        gpsModalInstance?.hide();
+      });
+
+      clearGpsBtn.addEventListener('click', () => {
+        selectedGps = null;
+        gpsSummary.textContent = '위치 정보 미포함';
+        clearGpsBtn.classList.add('d-none');
+      });
+
+      applyPresetToFields('s22u');
+    })();
+  </script>
+</body>
+</html>
