@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NEMO | 이미지 편집 &amp; 포토 변환</title>
-  <meta name="description" content="브라우저에서 이미지 회전·반전·자르기·보정 및 스마트폰 카메라 EXIF 메타데이터를 적용해 JPEG로 다운로드합니다.">
+  <meta name="description" content="브라우저에서 자유 영역 자르기·회전·반전·보정 및 스마트폰 카메라 EXIF 메타데이터를 적용해 JPEG로 다운로드합니다.">
 
   <!-- PWA 매니페스트 및 아이콘 설정 -->
   <link rel="manifest" href="manifest.json">
@@ -12,14 +12,31 @@
   <link rel="apple-touch-icon" href="logo_192.png">
   <meta name="theme-color" content="#212529">
 
-  <!-- Bootstrap 5.3 (커스텀 CSS 0줄) -->
+  <!-- Bootstrap 5.3 -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
-  <!-- JPEG EXIF 쓰기(piexifjs), ZIP 압축(JSZip), 지도 선택(Leaflet) -->
+
+  <!-- 인터랙티브 크롭·회전(Cropper.js), EXIF 쓰기(piexifjs), ZIP 압축(JSZip), 지도(Leaflet) -->
+  <link href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
+
+  <style>
+    .cropper-stage {
+      height: 360px;
+      background-color: #111315;
+    }
+    .cropper-stage img {
+      display: block;
+      max-width: 100%;
+    }
+    .cropper-container img {
+      filter: var(--preview-filter, none);
+    }
+  </style>
 </head>
 <body class="d-flex flex-column min-vh-100 bg-dark">
 
@@ -48,14 +65,12 @@
             <small class="text-body-secondary fs-6" style="--bs-text-opacity: .75; font-size: .7rem !important;">UTILITY HUB</small>
           </span>
         </a>
-
         <div class="d-flex align-items-center gap-2 order-md-3">
           <span class="badge rounded-pill text-bg-success bg-opacity-25 text-success-emphasis border border-success-subtle">● READY</span>
           <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="메뉴 열기">
             <span class="navbar-toggler-icon"></span>
           </button>
         </div>
-
         <div class="collapse navbar-collapse order-md-2" id="mainNav">
           <ul class="navbar-nav ms-md-4 gap-md-1">
             <li class="nav-item"><a class="nav-link" href="./">탈출 링크</a></li>
@@ -69,12 +84,12 @@
   </header>
 
   <!-- Main Content -->
-  <main class="container flex-grow-1 py-5" style="max-width: 900px;">
+  <main class="container flex-grow-1 py-5" style="max-width: 920px;">
     <section class="text-center mb-4">
-      <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">IMAGE EDITOR &amp; PHOTO EXIF</span></div>
+      <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">INTERACTIVE IMAGE EDITOR &amp; EXIF</span></div>
       <h1 class="display-6 fw-bold mb-2">이미지 편집 · 포토 변환기</h1>
-      <p class="text-body-secondary mx-auto mb-0" style="max-width: 580px;">
-        브라우저에서 이미지를 회전·자르기·색감 보정하고, 필요 시 스마트폰 카메라 EXIF 메타데이터까지 입혀 JPEG 사진으로 저장합니다.
+      <p class="text-body-secondary mx-auto mb-0" style="max-width: 600px;">
+        원하는 영역을 드래그로 직접 잘라내고 자유 각도로 수평을 맞추며, 필요 시 스마트폰 카메라 EXIF 메타데이터까지 입혀 JPEG로 저장합니다.
       </p>
     </section>
 
@@ -86,7 +101,7 @@
           <span class="badge text-bg-secondary bg-opacity-25 text-body-secondary">LOCAL ONLY · PNG · WebP · JPG</span>
         </div>
         <h2 class="h5 fw-bold mb-1" id="upload-title">편집 / 변환할 이미지 업로드</h2>
-        <p class="text-body-secondary small mb-3">1장을 올려 바로 편집·저장하거나, 여러 장을 올려 일괄 편집·EXIF 변환할 수 있습니다.</p>
+        <p class="text-body-secondary small mb-3">1장을 올려 바로 편집·저장하거나, 여러 장을 올려 각 이미지별 영역 편집 후 일괄 변환할 수 있습니다.</p>
 
         <label
           id="dropZone"
@@ -107,15 +122,14 @@
             <span class="small fw-semibold" id="queueCountText">0개 파일 대기 중</span>
             <button type="button" class="btn btn-sm btn-outline-secondary" id="clearQueueBtn">목록 비우기</button>
           </div>
-
-          <div class="table-responsive border rounded mb-3" style="max-height: 220px;">
+          <div class="table-responsive border rounded mb-3" style="max-height: 200px;">
             <table class="table table-dark table-hover table-sm align-middle mb-0">
               <thead class="sticky-top bg-dark">
                 <tr class="text-body-secondary small">
                   <th>원본 파일</th>
                   <th>출력 파일명</th>
                   <th style="width: 165px;">적용 촬영일</th>
-                  <th style="width: 100px;">상태</th>
+                  <th style="width: 90px;">상태</th>
                 </tr>
               </thead>
               <tbody id="queueTableBody" class="small"></tbody>
@@ -133,54 +147,79 @@
       </div>
     </section>
 
-    <!-- STEP 02: 이미지 편집 (Canvas 실시간 미리보기) -->
+    <!-- STEP 02: 인터랙티브 이미지 편집 -->
     <section class="card bg-body-secondary shadow-sm mb-4" aria-labelledby="editor-title">
       <div class="card-body p-4">
         <div class="d-flex justify-content-between align-items-center mb-3">
-          <span class="badge text-bg-info bg-opacity-25 text-info-emphasis border border-info-subtle">STEP 02 · 이미지 편집</span>
+          <span class="badge text-bg-info bg-opacity-25 text-info-emphasis border border-info-subtle">STEP 02 · 자유 영역 편집</span>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="resetEditBtn">편집 초기화</button>
         </div>
-        <h2 class="h5 fw-bold mb-3" id="editor-title">회전 · 자르기 · 크기 · 보정</h2>
+        <h2 class="h5 fw-bold mb-3" id="editor-title">영역 선택 · 자유 회전 · 반전 · 보정</h2>
 
         <div class="row g-4 align-items-start">
-          <!-- 실시간 미리보기 Canvas -->
-          <div class="col-md-5 text-center">
-            <div class="p-2 rounded border bg-dark d-flex align-items-center justify-content-center" style="min-height: 240px;">
-              <canvas id="editPreviewCanvas" class="img-fluid rounded d-none" style="max-height: 300px;"></canvas>
-              <span id="previewPlaceholder" class="small text-body-secondary">이미지를 업로드하면 실시간 미리보기가 표시됩니다.</span>
+          <!-- 인터랙티브 Cropper 스테이지 -->
+          <div class="col-lg-7">
+            <div id="cropperStage" class="cropper-stage rounded border overflow-hidden d-flex align-items-center justify-content-center position-relative">
+              <img id="cropperTargetImg" class="d-none" alt="편집 대상 이미지" />
+              <span id="previewPlaceholder" class="small text-body-secondary px-3 text-center">
+                이미지를 업로드하면 드래그로 영역을 선택하고 회전할 수 있는 편집기가 열립니다.
+              </span>
             </div>
-            <div class="small font-monospace text-info-emphasis mt-2" id="outputDimText">출력 해상도: -</div>
+
+            <!-- 캔버스 빠른 조작 바 -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+              <div class="btn-group btn-group-sm" role="group" aria-label="드래그 모드 선택">
+                <button type="button" class="btn btn-outline-info active" id="modeCropBtn">영역 선택/조절</button>
+                <button type="button" class="btn btn-outline-info" id="modeMoveBtn">사진 이동</button>
+              </div>
+              <div class="btn-group btn-group-sm" role="group" aria-label="확대 축소">
+                <button type="button" class="btn btn-outline-secondary" id="zoomInBtn" title="확대">＋</button>
+                <button type="button" class="btn btn-outline-secondary" id="zoomOutBtn" title="축소">－</button>
+                <button type="button" class="btn btn-outline-secondary" id="fitAreaBtn">전체 영역</button>
+              </div>
+              <span class="small font-monospace text-info-emphasis" id="outputDimText">출력: -</span>
+            </div>
           </div>
 
-          <!-- 편집 컨트롤 -->
-          <div class="col-md-7 small">
-            <!-- 회전 / 반전 -->
+          <!-- 우측 세부 컨트롤 -->
+          <div class="col-lg-5 small">
+            <!-- 자유 각도 회전 (수평 맞추기) -->
             <div class="mb-3">
-              <div class="text-body-secondary fw-semibold mb-1">회전 및 반전</div>
+              <label class="form-label text-body-secondary fw-semibold d-flex justify-content-between mb-1" for="fineRotateRange">
+                <span>자유 각도 회전 (수평 맞추기)</span>
+                <span class="font-monospace text-info-emphasis" id="fineRotateVal">0°</span>
+              </label>
+              <input type="range" class="form-range" id="fineRotateRange" min="-45" max="45" step="1" value="0" />
+            </div>
+
+            <!-- 90° 회전 및 반전 -->
+            <div class="mb-3">
+              <div class="text-body-secondary fw-semibold mb-1">90° 회전 및 반전</div>
               <div class="d-flex flex-wrap gap-1">
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="rotLeftBtn">↺ 90° 왼쪽</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="rotRightBtn">↻ 90° 오른쪽</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="rotLeftBtn">↺ 90°</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="rotRightBtn">↻ 90°</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="flipHBtn">⇄ 좌우 반전</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="flipVBtn">⇅ 상하 반전</button>
               </div>
             </div>
 
-            <!-- 비율 크롭 & 상하 여백 잘라내기 -->
+            <!-- 선택 영역 비율 고정 & 최대 해상도 -->
             <div class="row g-2 mb-3">
-              <div class="col-sm-6">
-                <label class="form-label text-body-secondary fw-semibold mb-1" for="cropRatioSelect">비율 자르기 (중앙)</label>
-                <select id="cropRatioSelect" class="form-select form-select-sm">
-                  <option value="orig" selected>원본 비율 유지</option>
-                  <option value="4:3">4:3 (가로 카메라)</option>
-                  <option value="3:4">3:4 (세로 카메라)</option>
+              <div class="col-6">
+                <label class="form-label text-body-secondary fw-semibold mb-1" for="aspectRatioSelect">선택 영역 비율</label>
+                <select id="aspectRatioSelect" class="form-select form-select-sm">
+                  <option value="free" selected>자유 영역 (드래그)</option>
+                  <option value="orig">원본 비율 고정</option>
+                  <option value="4:3">4:3 (가로)</option>
+                  <option value="3:4">3:4 (세로)</option>
                   <option value="1:1">1:1 (정사각형)</option>
                   <option value="16:9">16:9 (와이드)</option>
                 </select>
               </div>
-              <div class="col-sm-6">
-                <label class="form-label text-body-secondary fw-semibold mb-1" for="maxSizeSelect">해상도 크기 조절</label>
+              <div class="col-6">
+                <label class="form-label text-body-secondary fw-semibold mb-1" for="maxSizeSelect">출력 최대 해상도</label>
                 <select id="maxSizeSelect" class="form-select form-select-sm">
-                  <option value="0" selected>원본 해상도 유지</option>
+                  <option value="0" selected>선택 영역 원본 크기</option>
                   <option value="2560">긴 변 최대 2560px</option>
                   <option value="1920">긴 변 최대 1920px (FHD)</option>
                   <option value="1280">긴 변 최대 1280px (HD)</option>
@@ -189,18 +228,7 @@
               </div>
             </div>
 
-            <div class="row g-2 mb-3">
-              <div class="col-6">
-                <label class="form-label text-body-secondary mb-1" for="trimTopPct">상단 자르기 (% · 상태바 제거)</label>
-                <input type="number" id="trimTopPct" class="form-control form-control-sm" value="0" min="0" max="40" step="1" />
-              </div>
-              <div class="col-6">
-                <label class="form-label text-body-secondary mb-1" for="trimBottomPct">하단 자르기 (% · 네비바 제거)</label>
-                <input type="number" id="trimBottomPct" class="form-control form-control-sm" value="0" min="0" max="40" step="1" />
-              </div>
-            </div>
-
-            <!-- 밝기 / 대비 / 흑백 / JPEG 화질 -->
+            <!-- 밝기 / 대비 -->
             <div class="row g-2 mb-2">
               <div class="col-6">
                 <label class="form-label text-body-secondary d-flex justify-content-between mb-1" for="brightnessRange">
@@ -216,6 +244,7 @@
               </div>
             </div>
 
+            <!-- 흑백 필터 & JPG 화질 -->
             <div class="row g-2 align-items-center">
               <div class="col-6">
                 <div class="form-check form-switch">
@@ -433,18 +462,18 @@
 
       let activeDeviceKey = 's22u';
       let selectedGps = null;
-      let queueItems = []; // { file, imgEl, statusText, statusClass }
+      let queueItems = []; // { file, objectUrl, naturalWidth, naturalHeight, savedCropData, statusText, statusClass }
       let previewIndex = 0;
+      let cropperInstance = null;
 
-      // 편집 상태
+      // 전역 편집 상태
       const editState = {
-        rotate: 0,      // 0, 90, 180, 270
+        baseRotate: 0,    // 0, 90, 180, 270
+        fineRotate: 0,    // -45 ~ +45
         flipH: false,
         flipV: false,
-        cropRatio: 'orig',
+        aspectRatio: 'free',
         maxSize: 0,
-        trimTopPct: 0,
-        trimBottomPct: 0,
         brightness: 100,
         contrast: 100,
         grayscale: false,
@@ -463,14 +492,22 @@
       const progressBar = document.getElementById('progressBar');
       const convertBtn = document.getElementById('convertBtn');
 
-      const editPreviewCanvas = document.getElementById('editPreviewCanvas');
+      const cropperStage = document.getElementById('cropperStage');
+      const cropperTargetImg = document.getElementById('cropperTargetImg');
       const previewPlaceholder = document.getElementById('previewPlaceholder');
       const outputDimText = document.getElementById('outputDimText');
       const resetEditBtn = document.getElementById('resetEditBtn');
-      const cropRatioSelect = document.getElementById('cropRatioSelect');
+
+      const modeCropBtn = document.getElementById('modeCropBtn');
+      const modeMoveBtn = document.getElementById('modeMoveBtn');
+      const zoomInBtn = document.getElementById('zoomInBtn');
+      const zoomOutBtn = document.getElementById('zoomOutBtn');
+      const fitAreaBtn = document.getElementById('fitAreaBtn');
+
+      const fineRotateRange = document.getElementById('fineRotateRange');
+      const fineRotateVal = document.getElementById('fineRotateVal');
+      const aspectRatioSelect = document.getElementById('aspectRatioSelect');
       const maxSizeSelect = document.getElementById('maxSizeSelect');
-      const trimTopPct = document.getElementById('trimTopPct');
-      const trimBottomPct = document.getElementById('trimBottomPct');
       const brightnessRange = document.getElementById('brightnessRange');
       const brightnessVal = document.getElementById('brightnessVal');
       const contrastRange = document.getElementById('contrastRange');
@@ -503,101 +540,190 @@
         statusAlert.classList.remove('d-none');
       }
 
-      function loadImageElement(file) {
+      function probeImageMeta(file) {
         return new Promise((resolve, reject) => {
-          const url = URL.createObjectURL(file);
+          const objectUrl = URL.createObjectURL(file);
           const img = new Image();
           img.onload = () => {
-            URL.revokeObjectURL(url);
-            resolve(img);
+            resolve({
+              objectUrl,
+              naturalWidth: img.naturalWidth,
+              naturalHeight: img.naturalHeight
+            });
           };
           img.onerror = () => {
-            URL.revokeObjectURL(url);
+            URL.revokeObjectURL(objectUrl);
             reject(new Error('이미지 로드 실패'));
           };
-          img.src = url;
+          img.src = objectUrl;
         });
       }
 
-      // 이미지 편집 파이프라인 (회전/반전 -> 상하 트림 -> 비율 크롭 -> 리사이즈 -> 필터)
-      function renderEditedCanvas(img, targetCanvas) {
-        const iw = img.naturalWidth;
-        const ih = img.naturalHeight;
-
-        const topCut = Math.min(40, Math.max(0, editState.trimTopPct)) / 100;
-        const botCut = Math.min(40, Math.max(0, editState.trimBottomPct)) / 100;
-        const srcY = Math.round(ih * topCut);
-        const srcH = Math.max(1, Math.round(ih * (1 - topCut - botCut)));
-        const srcX = 0;
-        const srcW = iw;
-
-        // 회전 반영된 1차 크기
-        const isRotated90 = editState.rotate === 90 || editState.rotate === 270;
-        const rotW = isRotated90 ? srcH : srcW;
-        const rotH = isRotated90 ? srcW : srcH;
-
-        // 1차 임시 캔버스에 트림+회전+반전+필터 적용
-        const stage1 = document.createElement('canvas');
-        stage1.width = rotW;
-        stage1.height = rotH;
-        const ctx1 = stage1.getContext('2d');
-        ctx1.fillStyle = '#000000';
-        ctx1.fillRect(0, 0, rotW, rotH);
-
-        ctx1.save();
-        ctx1.translate(rotW / 2, rotH / 2);
-        ctx1.rotate((editState.rotate * Math.PI) / 180);
-        ctx1.scale(editState.flipH ? -1 : 1, editState.flipV ? -1 : 1);
-        ctx1.filter = `brightness(${editState.brightness}%) contrast(${editState.contrast}%)${editState.grayscale ? ' grayscale(100%)' : ''}`;
-        ctx1.drawImage(img, srcX, srcY, srcW, srcH, -srcW / 2, -srcH / 2, srcW, srcH);
-        ctx1.restore();
-
-        // 비율 중앙 크롭 계산
-        let cropX = 0, cropY = 0, cropW = rotW, cropH = rotH;
-        if (editState.cropRatio !== 'orig') {
-          const [rw, rh] = editState.cropRatio.split(':').map(Number);
-          const targetRatio = rw / rh;
-          const currentRatio = rotW / rotH;
-          if (currentRatio > targetRatio) {
-            cropW = Math.max(1, Math.round(rotH * targetRatio));
-            cropX = Math.round((rotW - cropW) / 2);
-          } else if (currentRatio < targetRatio) {
-            cropH = Math.max(1, Math.round(rotW / targetRatio));
-            cropY = Math.round((rotH - cropH) / 2);
-          }
-        }
-
-        // 최대 해상도 리사이즈 계산
-        let outW = cropW;
-        let outH = cropH;
+      function computeScaledDimensions(w, h) {
+        let outW = Math.max(1, Math.round(w));
+        let outH = Math.max(1, Math.round(h));
         if (editState.maxSize > 0) {
-          const maxSide = Math.max(cropW, cropH);
+          const maxSide = Math.max(outW, outH);
           if (maxSide > editState.maxSize) {
             const ratio = editState.maxSize / maxSide;
-            outW = Math.max(1, Math.round(cropW * ratio));
-            outH = Math.max(1, Math.round(cropH * ratio));
+            outW = Math.max(1, Math.round(outW * ratio));
+            outH = Math.max(1, Math.round(outH * ratio));
           }
         }
-
-        targetCanvas.width = outW;
-        targetCanvas.height = outH;
-        const ctxOut = targetCanvas.getContext('2d');
-        ctxOut.drawImage(stage1, cropX, cropY, cropW, cropH, 0, 0, outW, outH);
         return { width: outW, height: outH };
       }
 
-      function updateLivePreview() {
+      function getFilterCssString() {
+        return `brightness(${editState.brightness}%) contrast(${editState.contrast}%)${editState.grayscale ? ' grayscale(100%)' : ''}`;
+      }
+
+      function updatePreviewFilter() {
+        cropperStage.style.setProperty('--preview-filter', getFilterCssString());
+      }
+
+      function getTargetAspectRatio(naturalWidth, naturalHeight) {
+        if (editState.aspectRatio === 'free') return NaN;
+        if (editState.aspectRatio === 'orig') return naturalWidth / naturalHeight;
+        const [rw, rh] = editState.aspectRatio.split(':').map(Number);
+        return rw && rh ? rw / rh : NaN;
+      }
+
+      function saveCurrentItemCropData() {
+        const current = queueItems[previewIndex];
+        if (current && cropperInstance) {
+          current.savedCropData = cropperInstance.getData(true);
+        }
+      }
+
+      function applyTransformsToCropper() {
+        if (!cropperInstance) return;
+        const totalAngle = editState.baseRotate + editState.fineRotate;
+        cropperInstance.rotateTo(totalAngle);
+        cropperInstance.scale(editState.flipH ? -1 : 1, editState.flipV ? -1 : 1);
+      }
+
+      function mountCropperForActiveItem() {
+        if (cropperInstance) {
+          cropperInstance.destroy();
+          cropperInstance = null;
+        }
+
         const item = queueItems[previewIndex];
-        if (!item || !item.imgEl) {
-          editPreviewCanvas.classList.add('d-none');
+        if (!item) {
+          cropperTargetImg.classList.add('d-none');
+          cropperTargetImg.removeAttribute('src');
           previewPlaceholder.classList.remove('d-none');
-          outputDimText.textContent = '출력 해상도: -';
+          outputDimText.textContent = '출력: -';
           return;
         }
-        editPreviewCanvas.classList.remove('d-none');
+
+        if (!window.Cropper) {
+          showAlert('이미지 편집 라이브러리(Cropper.js)를 불러오지 못했습니다.');
+          return;
+        }
+
         previewPlaceholder.classList.add('d-none');
-        const dim = renderEditedCanvas(item.imgEl, editPreviewCanvas);
-        outputDimText.textContent = `출력 해상도: ${dim.width} × ${dim.height} px`;
+        cropperTargetImg.classList.remove('d-none');
+        cropperTargetImg.src = item.objectUrl;
+
+        const isCropMode = modeCropBtn.classList.contains('active');
+
+        cropperInstance = new window.Cropper(cropperTargetImg, {
+          viewMode: 0,
+          dragMode: isCropMode ? 'crop' : 'move',
+          aspectRatio: getTargetAspectRatio(item.naturalWidth, item.naturalHeight),
+          autoCropArea: 0.92,
+          responsive: true,
+          restore: false,
+          guides: true,
+          center: true,
+          highlight: false,
+          background: false,
+          cropBoxMovable: true,
+          cropBoxResizable: true,
+          toggleDragModeOnDblclick: true,
+          ready() {
+            applyTransformsToCropper();
+            if (item.savedCropData) {
+              cropperInstance.setData(item.savedCropData);
+            }
+            updatePreviewFilter();
+          },
+          crop(event) {
+            const dim = computeScaledDimensions(event.detail.width, event.detail.height);
+            outputDimText.textContent = `출력: ${dim.width} × ${dim.height} px`;
+          }
+        });
+      }
+
+      // 최종 출력 Canvas 생성 (자유 크롭·회전·반전 + 배경 검정 채움 + 색감 필터 + 최대 해상도 리사이즈)
+      function buildFinalJpegDataUrl(sourceCanvas) {
+        const dim = computeScaledDimensions(sourceCanvas.width, sourceCanvas.height);
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = dim.width;
+        outCanvas.height = dim.height;
+
+        const ctx = outCanvas.getContext('2d');
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, dim.width, dim.height);
+        ctx.filter = getFilterCssString();
+        ctx.drawImage(sourceCanvas, 0, 0, dim.width, dim.height);
+
+        return outCanvas.toDataURL('image/jpeg', editState.quality / 100);
+      }
+
+      // 비활성 대기 항목용 오프스크린 렌더링 (저장된 크롭 데이터 및 전역 회전/반전/비율 적용)
+      function renderOffscreenItemCanvas(item) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            const totalAngle = editState.baseRotate + editState.fineRotate;
+            const rad = (totalAngle * Math.PI) / 180;
+            const iw = img.naturalWidth;
+            const ih = img.naturalHeight;
+
+            // 회전된 전체 바운딩 박스 계산
+            const sin = Math.abs(Math.sin(rad));
+            const cos = Math.abs(Math.cos(rad));
+            const rotW = Math.max(1, Math.round(iw * cos + ih * sin));
+            const rotH = Math.max(1, Math.round(iw * sin + ih * cos));
+
+            const stage = document.createElement('canvas');
+            stage.width = rotW;
+            stage.height = rotH;
+            const sctx = stage.getContext('2d');
+            sctx.fillStyle = '#000000';
+            sctx.fillRect(0, 0, rotW, rotH);
+            sctx.save();
+            sctx.translate(rotW / 2, rotH / 2);
+            sctx.rotate(rad);
+            sctx.scale(editState.flipH ? -1 : 1, editState.flipV ? -1 : 1);
+            sctx.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+            sctx.restore();
+
+            // 비율 설정이 지정된 경우 중앙 크롭 적용
+            const targetRatio = getTargetAspectRatio(rotW, rotH);
+            let cx = 0, cy = 0, cw = rotW, ch = rotH;
+            if (Number.isFinite(targetRatio) && targetRatio > 0) {
+              const curRatio = rotW / rotH;
+              if (curRatio > targetRatio) {
+                cw = Math.max(1, Math.round(rotH * targetRatio));
+                cx = Math.round((rotW - cw) / 2);
+              } else if (curRatio < targetRatio) {
+                ch = Math.max(1, Math.round(rotW / targetRatio));
+                cy = Math.round((rotH - ch) / 2);
+              }
+            }
+
+            const cropped = document.createElement('canvas');
+            cropped.width = cw;
+            cropped.height = ch;
+            cropped.getContext('2d').drawImage(stage, cx, cy, cw, ch, 0, 0, cw, ch);
+            resolve(cropped);
+          };
+          img.onerror = () => reject(new Error('오프스크린 이미지 로드 실패'));
+          img.src = item.objectUrl;
+        });
       }
 
       function applyPresetToFields(key) {
@@ -719,7 +845,7 @@
           return;
         }
         queueWrap.classList.remove('d-none');
-        queueCountText.textContent = `총 ${queueItems.length}개 이미지 대기 중 (행 클릭 시 미리보기 전환)`;
+        queueCountText.textContent = `총 ${queueItems.length}개 이미지 대기 중 (행 클릭 시 해당 이미지 영역 편집)`;
         convertBtn.textContent = queueItems.length === 1
           ? '편집 적용 및 JPG 다운로드'
           : `편집 일괄 적용 및 ZIP 다운로드 (${queueItems.length}개)`;
@@ -732,9 +858,11 @@
           if (idx === previewIndex) tr.classList.add('table-active');
           tr.style.cursor = 'pointer';
           tr.addEventListener('click', () => {
+            if (idx === previewIndex) return;
+            saveCurrentItemCropData();
             previewIndex = idx;
             renderQueue();
-            updateLivePreview();
+            mountCropperForActiveItem();
           });
 
           const d = getTargetDate(item.file);
@@ -766,89 +894,136 @@
 
       async function addFiles(fileList) {
         showAlert('');
+        const wasEmpty = queueItems.length === 0;
+
         for (const file of Array.from(fileList || [])) {
           if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name)) continue;
           try {
-            const imgEl = await loadImageElement(file);
-            queueItems.push({ file, imgEl, statusText: '대기', statusClass: 'text-body-secondary' });
+            const meta = await probeImageMeta(file);
+            queueItems.push({
+              file,
+              objectUrl: meta.objectUrl,
+              naturalWidth: meta.naturalWidth,
+              naturalHeight: meta.naturalHeight,
+              savedCropData: null,
+              statusText: '대기',
+              statusClass: 'text-body-secondary'
+            });
           } catch {
             showAlert(`${file.name} 파일을 이미지로 열 수 없습니다.`);
           }
         }
+
         renderQueue();
-        updateLivePreview();
+        if (wasEmpty && queueItems.length > 0) {
+          previewIndex = 0;
+          mountCropperForActiveItem();
+        }
       }
 
-      // 편집 이벤트 바인딩
-      document.getElementById('rotLeftBtn').addEventListener('click', () => {
-        editState.rotate = (editState.rotate + 270) % 360;
-        updateLivePreview();
-      });
-      document.getElementById('rotRightBtn').addEventListener('click', () => {
-        editState.rotate = (editState.rotate + 90) % 360;
-        updateLivePreview();
-      });
-      document.getElementById('flipHBtn').addEventListener('click', () => {
-        editState.flipH = !editState.flipH;
-        updateLivePreview();
-      });
-      document.getElementById('flipVBtn').addEventListener('click', () => {
-        editState.flipV = !editState.flipV;
-        updateLivePreview();
+      // 드래그 모드 및 줌 조작
+      modeCropBtn.addEventListener('click', () => {
+        modeCropBtn.classList.add('active');
+        modeMoveBtn.classList.remove('active');
+        cropperInstance?.setDragMode('crop');
       });
 
-      cropRatioSelect.addEventListener('change', () => {
-        editState.cropRatio = cropRatioSelect.value;
-        updateLivePreview();
+      modeMoveBtn.addEventListener('click', () => {
+        modeMoveBtn.classList.add('active');
+        modeCropBtn.classList.remove('active');
+        cropperInstance?.setDragMode('move');
       });
+
+      zoomInBtn.addEventListener('click', () => cropperInstance?.zoom(0.1));
+      zoomOutBtn.addEventListener('click', () => cropperInstance?.zoom(-0.1));
+      fitAreaBtn.addEventListener('click', () => {
+        if (!cropperInstance) return;
+        cropperInstance.reset();
+        applyTransformsToCropper();
+      });
+
+      // 회전 / 반전 / 비율 / 보정 이벤트
+      fineRotateRange.addEventListener('input', () => {
+        editState.fineRotate = Number(fineRotateRange.value) || 0;
+        fineRotateVal.textContent = `${editState.fineRotate > 0 ? '+' : ''}${editState.fineRotate}°`;
+        applyTransformsToCropper();
+      });
+
+      document.getElementById('rotLeftBtn').addEventListener('click', () => {
+        editState.baseRotate = (editState.baseRotate + 270) % 360;
+        applyTransformsToCropper();
+      });
+
+      document.getElementById('rotRightBtn').addEventListener('click', () => {
+        editState.baseRotate = (editState.baseRotate + 90) % 360;
+        applyTransformsToCropper();
+      });
+
+      document.getElementById('flipHBtn').addEventListener('click', () => {
+        editState.flipH = !editState.flipH;
+        applyTransformsToCropper();
+      });
+
+      document.getElementById('flipVBtn').addEventListener('click', () => {
+        editState.flipV = !editState.flipV;
+        applyTransformsToCropper();
+      });
+
+      aspectRatioSelect.addEventListener('change', () => {
+        editState.aspectRatio = aspectRatioSelect.value;
+        const item = queueItems[previewIndex];
+        if (cropperInstance && item) {
+          cropperInstance.setAspectRatio(getTargetAspectRatio(item.naturalWidth, item.naturalHeight));
+        }
+      });
+
       maxSizeSelect.addEventListener('change', () => {
         editState.maxSize = Number(maxSizeSelect.value) || 0;
-        updateLivePreview();
+        if (cropperInstance) {
+          const data = cropperInstance.getData();
+          const dim = computeScaledDimensions(data.width, data.height);
+          outputDimText.textContent = `출력: ${dim.width} × ${dim.height} px`;
+        }
       });
-      trimTopPct.addEventListener('input', () => {
-        editState.trimTopPct = Number(trimTopPct.value) || 0;
-        updateLivePreview();
-      });
-      trimBottomPct.addEventListener('input', () => {
-        editState.trimBottomPct = Number(trimBottomPct.value) || 0;
-        updateLivePreview();
-      });
+
       brightnessRange.addEventListener('input', () => {
         editState.brightness = Number(brightnessRange.value);
         brightnessVal.textContent = `${editState.brightness}%`;
-        updateLivePreview();
+        updatePreviewFilter();
       });
+
       contrastRange.addEventListener('input', () => {
         editState.contrast = Number(contrastRange.value);
         contrastVal.textContent = `${editState.contrast}%`;
-        updateLivePreview();
+        updatePreviewFilter();
       });
+
       grayscaleCheck.addEventListener('change', () => {
         editState.grayscale = grayscaleCheck.checked;
-        updateLivePreview();
+        updatePreviewFilter();
       });
+
       qualityRange.addEventListener('input', () => {
         editState.quality = Number(qualityRange.value);
         qualityVal.textContent = `${editState.quality}%`;
       });
 
       resetEditBtn.addEventListener('click', () => {
-        editState.rotate = 0;
+        editState.baseRotate = 0;
+        editState.fineRotate = 0;
         editState.flipH = false;
         editState.flipV = false;
-        editState.cropRatio = 'orig';
+        editState.aspectRatio = 'free';
         editState.maxSize = 0;
-        editState.trimTopPct = 0;
-        editState.trimBottomPct = 0;
         editState.brightness = 100;
         editState.contrast = 100;
         editState.grayscale = false;
         editState.quality = 95;
 
-        cropRatioSelect.value = 'orig';
+        fineRotateRange.value = '0';
+        fineRotateVal.textContent = '0°';
+        aspectRatioSelect.value = 'free';
         maxSizeSelect.value = '0';
-        trimTopPct.value = '0';
-        trimBottomPct.value = '0';
         brightnessRange.value = '100';
         brightnessVal.textContent = '100%';
         contrastRange.value = '100';
@@ -856,9 +1031,17 @@
         grayscaleCheck.checked = false;
         qualityRange.value = '95';
         qualityVal.textContent = '95%';
-        updateLivePreview();
+
+        queueItems.forEach((item) => { item.savedCropData = null; });
+        updatePreviewFilter();
+
+        if (cropperInstance) {
+          cropperInstance.setAspectRatio(NaN);
+          cropperInstance.reset();
+        }
       });
 
+      // EXIF 및 파일 큐 이벤트
       enableExifCheck.addEventListener('change', () => {
         exifConfigBody.classList.toggle('d-none', !enableExifCheck.checked);
         renderQueue();
@@ -914,12 +1097,13 @@
       });
 
       clearQueueBtn.addEventListener('click', () => {
+        queueItems.forEach((item) => URL.revokeObjectURL(item.objectUrl));
         queueItems = [];
         previewIndex = 0;
         showAlert('');
         progressWrap.classList.add('d-none');
         renderQueue();
-        updateLivePreview();
+        mountCropperForActiveItem();
       });
 
       convertBtn.addEventListener('click', async () => {
@@ -934,19 +1118,39 @@
         }
         if (queueItems.length === 0) return;
 
+        saveCurrentItemCropData();
         convertBtn.disabled = true;
         progressWrap.classList.remove('d-none');
         progressBar.style.width = '0%';
         progressBar.textContent = `0 / ${queueItems.length}`;
 
-        const workCanvas = document.createElement('canvas');
         const results = [];
 
         for (let i = 0; i < queueItems.length; i++) {
           const item = queueItems[i];
           try {
-            renderEditedCanvas(item.imgEl, workCanvas);
-            let jpegDataUrl = workCanvas.toDataURL('image/jpeg', editState.quality / 100);
+            let croppedCanvas;
+            if (i === previewIndex && cropperInstance) {
+              croppedCanvas = cropperInstance.getCroppedCanvas({
+                fillColor: '#000000',
+                imageSmoothingEnabled: true,
+                imageSmoothingQuality: 'high'
+              });
+            } else if (item.savedCropData) {
+              // 사용자가 이전에 선택해 둔 개별 영역이 있으면 임시로 복원해 정밀 크롭
+              previewIndex = i;
+              mountCropperForActiveItem();
+              await new Promise((r) => setTimeout(r, 40));
+              croppedCanvas = cropperInstance.getCroppedCanvas({
+                fillColor: '#000000',
+                imageSmoothingEnabled: true,
+                imageSmoothingQuality: 'high'
+              });
+            } else {
+              croppedCanvas = await renderOffscreenItemCanvas(item);
+            }
+
+            let jpegDataUrl = buildFinalJpegDataUrl(croppedCanvas);
             const dateObj = getTargetDate(item.file);
 
             if (enableExifCheck.checked) {
@@ -957,6 +1161,7 @@
             const bytes = dataUrlToUint8Array(jpegDataUrl);
             const outName = getOutputFileName(item.file, i, dateObj);
             results.push({ name: outName, bytes });
+
             item.statusText = '완료 ✓';
             item.statusClass = 'text-success';
           } catch (err) {
@@ -1029,6 +1234,7 @@
         const lat = selectedGps ? selectedGps.lat : 37.5665;
         const lon = selectedGps ? selectedGps.lon : 126.9780;
         updatePickedDisplay(lat, lon);
+
         if (!gpsModalInstance) gpsModalInstance = new window.bootstrap.Modal(gpsMapModalEl);
         gpsModalInstance.show();
       });
@@ -1041,6 +1247,7 @@
             maxZoom: 19,
             attribution: '&copy; OpenStreetMap contributors'
           }).addTo(leafletMap);
+
           leafletMarker = window.L.marker([pickedLat, pickedLon], { draggable: true }).addTo(leafletMap);
           leafletMarker.on('dragend', () => {
             const p = leafletMarker.getLatLng();
