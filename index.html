@@ -1,359 +1,369 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-bs-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NEMO UTILITY HUB</title>
-  
-  <!-- PWA 매니페스트 및 테마 설정 3 -->
+  <meta name="description" content="카카오톡 인앱 웹뷰를 벗어나 기본 브라우저로 즉시 연결하는 NEMO 유틸리티 허브입니다.">
+
+  <!-- 기존 ?u= / ?url= 링크 호환: 초경량 탈출 페이지(go.html)로 즉시 전달 -->
+  <script>
+    (function () {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('u') || p.get('url')) {
+        window.location.replace('./go.html' + window.location.search);
+      }
+    })();
+  </script>
+
+  <!-- PWA 매니페스트 및 아이콘 설정 -->
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#090a0f">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo_192.png">
+  <meta name="theme-color" content="#212529">
 
   <!-- 카카오톡 / SNS 오픈그래프 공유 태그 -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="NEMO">
   <meta property="og:title" content="NEMO | Link Escape">
-  <meta property="og:description" content="카카오톡 인앱 웹뷰를 벗어나 기본 브라우저나 전용 앱으로 연결합니다.">
-  <meta property="og:image" content="https://nemo4.github.io/page/logo.png">
-  <meta property="og:image:width" content="512">
-  <meta property="og:image:height" content="512">
+  <meta property="og:description" content="카카오톡 인앱 웹뷰를 벗어나 기본 브라우저로 연결합니다.">
+  <meta property="og:image" content="https://nemo4.github.io/page/logo_192.png">
+  <meta property="og:image:width" content="192">
+  <meta property="og:image:height" content="192">
 
-  <style>
-    :root {
-      --bg: #090a0f;
-      --card-bg: #11131a;
-      --card-border: #232733;
-      --accent: #2563eb;
-      --text: #f3f4f6;
-      --text-muted: #9ca3af;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background-color: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      background-image: 
-        linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
-      background-size: 24px 24px;
-    }
-
-    /* 로고 공용 스타일 */
-    .nemo-logo-box {
-      display: inline-block;
-      vertical-align: middle;
-      border-radius: 6px;
-      overflow: hidden;
-      flex-shrink: 0;
-    }
-
-    /* Header */
-    header {
-      width: 100%;
-      max-width: 860px;
-      padding: 18px 20px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid var(--card-border);
-    }
-    .brand-wrap {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-decoration: none;
-      color: #fff;
-    }
-    .brand-text h1 { font-size: 17px; font-weight: 800; letter-spacing: 1px; }
-    .brand-text p { font-size: 11px; color: var(--text-muted); letter-spacing: 0.5px; }
-
-    /* Main Container */
-    main {
-      width: 100%;
-      max-width: 680px;
-      padding: 50px 20px 80px;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-
-    /* Hero */
-    .hero-logo {
-      width: 68px;
-      height: 68px;
-      margin-bottom: 18px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
-    }
-    .hero-title {
-      font-size: 32px;
-      font-weight: 900;
-      letter-spacing: 1.5px;
-      margin-bottom: 10px;
-      text-align: center;
-    }
-    .hero-desc {
-      font-size: 14px;
-      color: var(--text-muted);
-      text-align: center;
-      line-height: 1.6;
-      max-width: 480px;
-      margin-bottom: 35px;
-    }
-
-    /* Tool 01 Card */
-    .tool-card {
-      width: 100%;
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 26px;
-      box-shadow: 0 4px 18px rgba(0,0,0,0.3);
-    }
-    .tool-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-    }
-    .tag {
-      background: rgba(37,99,235,0.15);
-      color: #60a5fa;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 8px;
-      border-radius: 4px;
-      letter-spacing: 0.5px;
-    }
-    .tool-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
-    .tool-desc { font-size: 13px; color: var(--text-muted); margin-bottom: 18px; line-height: 1.5; }
-
-    input[type="url"], input[type="text"] {
-      width: 100%;
-      background: #090a0f;
-      border: 1px solid #2e3446;
-      border-radius: 8px;
-      color: #fff;
-      padding: 12px 14px;
-      font-size: 14px;
-      outline: none;
-      margin-bottom: 12px;
-    }
-    input:focus { border-color: var(--accent); }
-    .btn {
-      display: inline-block;
-      width: 100%;
-      padding: 13px 0;
-      background: var(--accent);
-      color: #fff;
-      font-size: 14px;
-      font-weight: 700;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      text-align: center;
-      text-decoration: none;
-      transition: filter 0.2s;
-    }
-    .btn:hover { filter: brightness(1.1); }
-    .btn-green { background: #10b981; margin-top: 8px; }
-
-    /* Footer */
-    footer {
-      width: 100%;
-      border-top: 1px solid var(--card-border);
-      padding: 28px 20px;
-      text-align: center;
-      font-size: 12px;
-      color: var(--text-muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-    }
-    .footer-logo { width: 26px; height: 26px; opacity: 0.8; }
-  </style>
+  <!-- Bootstrap 5.3 (커스텀 CSS 0줄) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
 </head>
-<body>
+<body class="d-flex flex-column min-vh-100 bg-dark bg-gradient">
 
-  <!-- Header -->
-  <header>
-    <a href="./" class="brand-wrap">
-      <div class="nemo-logo-box" style="width: 32px; height: 32px;">
-        <svg viewBox="0 0 100 100" width="32" height="32">
-          <rect width="100" height="100" fill="#000" />
-          <rect x="7" y="7" width="86" height="86" fill="none" stroke="#fff" stroke-width="6" />
-          <line x1="50" y1="7" x2="50" y2="93" stroke="#fff" stroke-width="5" />
-          <line x1="7" y1="50" x2="93" y2="50" stroke="#fff" stroke-width="5" />
-          <path d="M 20 42 L 20 18 L 36 34 L 36 18" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
-          <path d="M 80 18 L 61 18 L 61 42 L 80 42 M 61 30 L 76 30" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
-          <path d="M 20 82 L 20 58 L 28 70 L 36 58 L 36 82" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
-          <rect x="61" y="58" width="19" height="24" fill="none" stroke="#fff" stroke-width="5.5" />
-        </svg>
+  <!-- 공용 SVG 심볼 -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="d-none" aria-hidden="true">
+    <symbol id="nemo-logo" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#000" />
+      <rect x="7" y="7" width="86" height="86" fill="none" stroke="#fff" stroke-width="6" />
+      <line x1="50" y1="7" x2="50" y2="93" stroke="#fff" stroke-width="5" />
+      <line x1="7" y1="50" x2="93" y2="50" stroke="#fff" stroke-width="5" />
+      <path d="M 20 42 L 20 18 L 36 34 L 36 18" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
+      <path d="M 80 18 L 61 18 L 61 42 L 80 42 M 61 30 L 76 30" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
+      <path d="M 20 82 L 20 58 L 28 70 L 36 58 L 36 82" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
+      <rect x="61" y="58" width="19" height="24" fill="none" stroke="#fff" stroke-width="5.5" />
+    </symbol>
+  </svg>
+
+  <!-- Header (Navbar) -->
+  <header class="sticky-top border-bottom bg-body-tertiary">
+    <nav class="navbar navbar-expand-md py-2">
+      <div class="container" style="max-width: 920px;">
+        <a href="./" class="navbar-brand d-flex align-items-center gap-2">
+          <svg width="32" height="32" class="rounded border" aria-hidden="true"><use href="#nemo-logo" /></svg>
+          <span class="lh-1">
+            <strong class="d-block fs-6">NEMO</strong>
+            <small class="text-body-secondary fs-6" style="--bs-text-opacity: .75; font-size: .7rem !important;">UTILITY HUB</small>
+          </span>
+        </a>
+
+        <div class="d-flex align-items-center gap-2 order-md-3">
+          <span class="badge rounded-pill text-bg-success bg-opacity-25 text-success-emphasis border border-success-subtle">● READY</span>
+          <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="메뉴 열기">
+            <span class="navbar-toggler-icon"></span>
+          </button>
+        </div>
+
+        <div class="collapse navbar-collapse order-md-2" id="mainNav">
+          <ul class="navbar-nav ms-md-4 gap-md-1">
+            <li class="nav-item"><a class="nav-link active" href="./">탈출 링크</a></li>
+            <li class="nav-item"><a class="nav-link" href="#roadmap">도구 목록</a></li>
+          </ul>
+        </div>
       </div>
-      <div class="brand-text">
-        <h1>NEMO</h1>
-        <p>UTILITY HUB</p>
-      </div>
-    </a>
-    <span class="tag" style="background: rgba(16,185,129,0.15); color: #34d399;">● READY</span>
+    </nav>
   </header>
 
-  <!-- Main Content -->
-  <main>
-    <div class="nemo-logo-box hero-logo">
-      <svg viewBox="0 0 100 100" width="68" height="68">
-        <rect width="100" height="100" fill="#000" />
-        <rect x="7" y="7" width="86" height="86" fill="none" stroke="#fff" stroke-width="6" />
-        <line x1="50" y1="7" x2="50" y2="93" stroke="#fff" stroke-width="5" />
-        <line x1="7" y1="50" x2="93" y2="50" stroke="#fff" stroke-width="5" />
-        <path d="M 20 42 L 20 18 L 36 34 L 36 18" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
-        <path d="M 80 18 L 61 18 L 61 42 L 80 42 M 61 30 L 76 30" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
-        <path d="M 20 82 L 20 58 L 28 70 L 36 58 L 36 82" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
-        <rect x="61" y="58" width="19" height="24" fill="none" stroke="#fff" stroke-width="5.5" />
-      </svg>
-    </div>
+  <!-- [기본 뷰] NEMO TOOLBOX -->
+  <main id="hubView" class="container flex-grow-1 py-5 d-none" style="max-width: 720px;">
+    <section class="text-center mb-5">
+      <svg width="64" height="64" class="rounded-3 border shadow mb-3" aria-hidden="true"><use href="#nemo-logo" /></svg>
+      <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">KAKAOTALK IN-APP ESCAPE</span></div>
+      <h1 class="display-6 fw-bold mb-2">NEMO TOOLBOX</h1>
+      <p class="text-body-secondary mx-auto mb-0" style="max-width: 460px;">
+        카카오톡 인앱 웹뷰를 건너뛰고 모바일 시스템 기본 브라우저로 즉시 연결하는 경량 유틸리티 허브입니다.
+      </p>
+    </section>
 
-    <h2 class="hero-title">NEMO TOOLBOX</h2>
-    <p class="hero-desc">
-      카카오톡 인앱 웹뷰를 건너뛰고 모바일 시스템 기본 브라우저나 공식 앱으로 즉시 연결하는 유틸리티입니다.
-    </p>
+    <!-- Tool 01 -->
+    <section class="card bg-body-secondary border-primary-subtle shadow-lg mb-5" aria-labelledby="tool01-title">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="badge text-bg-primary">TOOL 01</span>
+          <span class="badge text-bg-secondary bg-opacity-25 text-body-secondary">CLIENT-SIDE ONLY</span>
+        </div>
+        <h2 class="h5 fw-bold mb-1" id="tool01-title">외부 브라우저 탈출 링크 생성기</h2>
+        <p class="text-body-secondary small mb-3">공유할 웹페이지나 유튜브 주소를 입력하면 카카오톡 전용 탈출 링크로 변환합니다.</p>
 
-    <!-- Tool 01: 외부 브라우저 탈출 링크 생성기 (유일 유지 카드) -->
-    <div class="tool-card">
-      <div class="tool-header">
-        <span class="tag">TOOL 01</span>
+        <form id="linkForm" novalidate>
+          <label class="form-label small text-body-secondary" for="targetUrl">이동할 원본 URL</label>
+          <div class="input-group mb-3">
+            <input
+              type="url"
+              id="targetUrl"
+              class="form-control"
+              placeholder="https://example.com 또는 유튜브 링크 입력"
+              autocomplete="url"
+              inputmode="url"
+            />
+            <button type="button" class="btn btn-outline-secondary" id="pasteBtn">붙여넣기</button>
+          </div>
+
+          <div class="alert alert-danger py-2 small d-none" id="urlError" role="alert"></div>
+          <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">탈출 링크 생성하기</button>
+        </form>
+
+        <div id="outputBox" class="border-top mt-4 pt-3 d-none" aria-live="polite">
+          <label class="form-label small text-body-secondary" for="resultUrl">변환 완료 (카카오톡 공유용)</label>
+          <input type="text" id="resultUrl" class="form-control font-monospace small text-info-emphasis mb-2" readonly />
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-success flex-grow-1 fw-semibold" id="copyBtn">링크 복사하기</button>
+            <a id="testOpenBtn" class="btn btn-outline-secondary" href="#" target="_blank" rel="noopener noreferrer">미리 열기</a>
+          </div>
+        </div>
       </div>
-      <h3 class="tool-title">외부 브라우저 탈출 링크 생성기</h3>
-      <p class="tool-desc">공유할 웹페이지나 유튜브 주소를 입력하면 카카오톡 전용 탈출 링크로 변환합니다.</p>
+    </section>
 
-      <input type="url" id="targetUrl" placeholder="https://... 또는 유튜브 링크 입력" />
-      <button class="btn" onclick="buildLink()">탈출 링크 생성하기</button>
-
-      <div id="outputBox" style="display: none; margin-top: 16px; border-top: 1px solid var(--card-border); padding-top: 16px;">
-        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">변환 완료 (카카오톡 공유용):</p>
-        <input type="text" id="resultUrl" readonly onclick="this.select()" />
-        <button class="btn btn-green" onclick="copyLink()">링크 복사하기</button>
+    <!-- 도구 디렉토리 -->
+    <section id="roadmap">
+      <div class="d-flex justify-content-between align-items-baseline mb-3">
+        <h2 class="h6 fw-bold mb-0">도구 디렉토리</h2>
+        <span class="small text-body-secondary">확장 예정 모듈</span>
       </div>
-    </div>
+      <div class="row row-cols-1 row-cols-md-3 g-3">
+        <div class="col">
+          <div class="card h-100 bg-body-tertiary">
+            <div class="card-body">
+              <span class="badge text-bg-primary bg-opacity-25 text-primary-emphasis mb-2">ACTIVE</span>
+              <h3 class="h6 fw-bold">링크 탈출기</h3>
+              <p class="small text-body-secondary mb-0">인앱 웹뷰를 우회해 기본 브라우저로 여는 URL을 생성합니다.</p>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card h-100 bg-body-tertiary">
+            <div class="card-body">
+              <span class="badge text-bg-secondary bg-opacity-25 text-body-secondary mb-2">PLANNED</span>
+              <h3 class="h6 fw-bold">QR 코드 생성</h3>
+              <p class="small text-body-secondary mb-0">탈출 링크와 일반 URL을 바로 스캔 가능한 QR로 변환합니다.</p>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="card h-100 bg-body-tertiary">
+            <div class="card-body">
+              <span class="badge text-bg-secondary bg-opacity-25 text-body-secondary mb-2">PLANNED</span>
+              <h3 class="h6 fw-bold">URL 클리너 / UTM</h3>
+              <p class="small text-body-secondary mb-0">추적 파라미터를 제거하거나 공유용 UTM 링크를 조립합니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- Footer -->
-  <footer>
-    <div class="nemo-logo-box footer-logo">
-      <svg viewBox="0 0 100 100" width="26" height="26">
-        <rect width="100" height="100" fill="#000" />
-        <rect x="7" y="7" width="86" height="86" fill="none" stroke="#fff" stroke-width="6" />
-        <line x1="50" y1="7" x2="50" y2="93" stroke="#fff" stroke-width="5" />
-        <line x1="7" y1="50" x2="93" y2="50" stroke="#fff" stroke-width="5" />
-        <path d="M 20 42 L 20 18 L 36 34 L 36 18" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
-        <path d="M 80 18 L 61 18 L 61 42 L 80 42 M 61 30 L 76 30" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
-        <path d="M 20 82 L 20 58 L 28 70 L 36 58 L 36 82" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
-        <rect x="61" y="58" width="19" height="24" fill="none" stroke="#fff" stroke-width="5.5" />
-      </svg>
+  <!-- [공유 수신 뷰] Web Share Target -->
+  <section id="shareView" class="container flex-grow-1 d-none align-items-center justify-content-center py-5" style="max-width: 440px;" aria-live="polite">
+    <div class="card w-100 bg-body-secondary text-center shadow-lg">
+      <div class="card-body p-4">
+        <span class="badge text-bg-primary bg-opacity-25 text-primary-emphasis mb-3" id="shareBadge">SHARE TARGET</span>
+        <h2 class="h5 fw-bold mb-2" id="shareHeading">탈출 링크 변환 완료</h2>
+        <p class="small text-body-secondary mb-3" id="shareSubtext">카카오톡 채팅방에 붙여넣기 하세요.</p>
+        <input type="text" id="shareResultInput" class="form-control font-monospace small text-info-emphasis mb-3" readonly />
+        <button type="button" id="shareCopyBtn" class="btn btn-success w-100 fw-semibold mb-3">링크 복사하기</button>
+        <div><a href="./" class="link-secondary small">새 링크 직접 만들기</a></div>
+      </div>
     </div>
-    <p>© NEMO Studio. All rights reserved.</p>
+  </section>
+
+  <!-- Footer -->
+  <footer class="border-top bg-body-tertiary py-4 text-center text-body-secondary small">
+    <div class="container d-flex flex-column align-items-center gap-2">
+      <svg width="24" height="24" class="rounded border opacity-75" aria-hidden="true"><use href="#nemo-logo" /></svg>
+      <span>© NEMO Studio. All rights reserved.</span>
+    </div>
   </footer>
 
   <script>
-    // 1. PWA 서비스 워커 등록
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(err => {
-        console.error('SW Error:', err);
-      });
-    }
-
-    // 2. 파라미터 파싱
-    const params = new URLSearchParams(window.location.search);
-    const directTarget = params.get('u') || params.get('url');
-    const sharedUrl = params.get('share_url');
-    const sharedText = params.get('text');
-
-    // 공유하기 데이터 추출
-    let incomingTarget = sharedUrl || '';
-    if (!incomingTarget && sharedText) {
-      const match = sharedText.match(/https?:\/\/[^\s]+/);
-      if (match) incomingTarget = match[0];
-    }
-
-    // -----------------------------------------------------------------
-    // [분기 A] 카카오톡 등에서 링크를 눌러 들어왔을 때 -> 외부 브라우저 탈출
-    // -----------------------------------------------------------------
-    if (directTarget) {
-      document.body.innerHTML = `
-        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:90vh;gap:20px;">
-          <div style="width:40px;height:40px;border:3px solid #232733;border-top-color:#2563eb;border-radius:50%;animation:spin 0.8s linear infinite;"></div>
-          <p style="font-size:15px;font-weight:600;">기본 브라우저로 이동 중입니다...</p>
-        </div>
-        <style>@keyframes spin { to { transform: rotate(360deg); } }</style>
-      `;
-
-      const ua = navigator.userAgent.toLowerCase();
-      const isAndroid = /android/.test(ua);
-      const isIOS = /iphone|ipad|ipod/.test(ua);
-
-      let openUrl = directTarget;
-      if (isAndroid) {
-        const stripped = directTarget.replace(/^https?:\/\//, '');
-        const scheme = directTarget.startsWith('http://') ? 'http' : 'https';
-        openUrl = `intent://${stripped}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end;`;
-      } else if (isIOS) {
-        openUrl = `kakaotalk://web/openExternal?url=${encodeURIComponent(directTarget)}`;
+    (function () {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+          console.error('SW Error:', err);
+        });
       }
 
-      window.location.href = openUrl;
+      const params = new URLSearchParams(window.location.search);
+      const rawShareUrl = params.get('share_url');
+      const rawShareText = params.get('text');
+      const rawShareTitle = params.get('title');
 
-    // -----------------------------------------------------------------
-    // [분기 B] 안드로이드 공유 메뉴에서 NEMO 앱을 눌렀을 때 -> 자동 복사
-    // -----------------------------------------------------------------
-    } else if (incomingTarget) {
-      const base = window.location.origin + window.location.pathname;
-      const finalNemoUrl = `${base}?u=${encodeURIComponent(incomingTarget)}`;
+      function getEscapeBaseUrl() {
+        return new URL('./go.html', window.location.href).href;
+      }
 
-      navigator.clipboard.writeText(finalNemoUrl).then(() => {
-        document.body.innerHTML = `
-          <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:90vh;gap:16px;text-align:center;padding:20px;">
-            <div style="font-size:42px;">📋</div>
-            <h2 style="font-size:20px;font-weight:800;color:#fff;">탈출 링크 복사 완료!</h2>
-            <p style="font-size:13px;color:#9ca3af;word-break:break-all;max-width:320px;">${finalNemoUrl}</p>
-            <p style="font-size:14px;color:#60a5fa;margin-top:10px;">카카오톡 채팅방에 바로 붙여넣기 하세요.</p>
-          </div>
-        `;
-      }).catch(() => {
-        document.body.innerHTML = `
-          <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:90vh;gap:16px;text-align:center;padding:20px;">
-            <h2 style="font-size:20px;font-weight:800;color:#fff;">링크 변환 완료</h2>
-            <input type="text" value="${finalNemoUrl}" id="copyField" style="width:100%;max-width:300px;padding:10px;border-radius:6px;border:1px solid #333;background:#111;color:#fff;" />
-            <button onclick="navigator.clipboard.writeText('${finalNemoUrl}');alert('복사되었습니다!')" style="padding:12px 24px;background:#2563eb;color:#fff;border:none;border-radius:8px;font-weight:bold;">복사하기</button>
-          </div>
-        `;
+      function parseSafeHttpUrl(raw) {
+        if (!raw) return null;
+        let candidate = String(raw).trim();
+        if (!candidate) return null;
+
+        const embedded = candidate.match(/https?:\/\/[^\s<>"']+/i);
+        if (embedded) {
+          candidate = embedded[0].replace(/[),.!?;:'"\]}>]+$/, '');
+        } else if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(candidate)) {
+          candidate = 'https://' + candidate;
+        }
+
+        try {
+          const parsed = new URL(candidate);
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+          if (!parsed.hostname || (!parsed.hostname.includes('.') && parsed.hostname !== 'localhost')) return null;
+          return parsed;
+        } catch {
+          return null;
+        }
+      }
+
+      async function copyTextSafe(text, inputEl) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch {}
+        }
+        if (inputEl) {
+          inputEl.focus();
+          inputEl.select();
+          inputEl.setSelectionRange(0, text.length);
+          try {
+            return document.execCommand('copy');
+          } catch {
+            return false;
+          }
+        }
+        return false;
+      }
+
+      function flashButtonLabel(btn, successText, defaultText) {
+        btn.textContent = successText;
+        setTimeout(() => { btn.textContent = defaultText; }, 1800);
+      }
+
+      const hubView = document.getElementById('hubView');
+      const shareView = document.getElementById('shareView');
+
+      // [공유 수신 모드] Web Share Target
+      if (rawShareUrl || rawShareText || rawShareTitle) {
+        shareView.classList.remove('d-none');
+        shareView.classList.add('d-flex');
+
+        const shareObj =
+          parseSafeHttpUrl(rawShareUrl) ||
+          parseSafeHttpUrl(rawShareText) ||
+          parseSafeHttpUrl(rawShareTitle);
+
+        const badgeEl = document.getElementById('shareBadge');
+        const headingEl = document.getElementById('shareHeading');
+        const subtextEl = document.getElementById('shareSubtext');
+        const inputEl = document.getElementById('shareResultInput');
+        const copyBtn = document.getElementById('shareCopyBtn');
+
+        if (!shareObj) {
+          badgeEl.textContent = 'INVALID LINK';
+          headingEl.textContent = '공유된 링크를 찾지 못했습니다';
+          subtextEl.textContent = '공유 데이터에 올바른 웹 주소(http/https)가 포함되어 있지 않습니다.';
+          inputEl.classList.add('d-none');
+          copyBtn.classList.add('d-none');
+          return;
+        }
+
+        const finalNemoUrl = `${getEscapeBaseUrl()}?u=${encodeURIComponent(shareObj.href)}`;
+        inputEl.value = finalNemoUrl;
+
+        copyTextSafe(finalNemoUrl, null).then((copied) => {
+          if (copied) {
+            badgeEl.textContent = 'AUTO COPIED';
+            headingEl.textContent = '탈출 링크 복사 완료!';
+          }
+        });
+
+        inputEl.addEventListener('click', () => inputEl.select());
+        copyBtn.addEventListener('click', async () => {
+          const ok = await copyTextSafe(finalNemoUrl, inputEl);
+          flashButtonLabel(copyBtn, ok ? '복사되었습니다 ✓' : '직접 선택해 복사하세요', '링크 복사하기');
+        });
+        return;
+      }
+
+      // [기본 허브 UI]
+      hubView.classList.remove('d-none');
+
+      const linkForm = document.getElementById('linkForm');
+      const targetInput = document.getElementById('targetUrl');
+      const pasteBtn = document.getElementById('pasteBtn');
+      const errorEl = document.getElementById('urlError');
+      const outputBox = document.getElementById('outputBox');
+      const resultInput = document.getElementById('resultUrl');
+      const copyBtn = document.getElementById('copyBtn');
+      const testOpenBtn = document.getElementById('testOpenBtn');
+
+      function showError(msg) {
+        if (!msg) {
+          errorEl.textContent = '';
+          errorEl.classList.add('d-none');
+          return;
+        }
+        errorEl.textContent = msg;
+        errorEl.classList.remove('d-none');
+      }
+
+      pasteBtn.addEventListener('click', async () => {
+        if (!navigator.clipboard || !navigator.clipboard.readText) {
+          targetInput.focus();
+          showError('이 브라우저에서는 클립보드 자동 읽기를 지원하지 않습니다. 직접 붙여넣기 해주세요.');
+          return;
+        }
+        try {
+          const clipText = await navigator.clipboard.readText();
+          if (clipText) {
+            targetInput.value = clipText.trim();
+            showError('');
+          }
+        } catch {
+          targetInput.focus();
+          showError('클립보드 접근 권한이 필요합니다. 입력창에 직접 붙여넣기 해주세요.');
+        }
       });
-    }
 
-    // -----------------------------------------------------------------
-    // [수동 UI 기능]
-    // -----------------------------------------------------------------
-    function buildLink() {
-      const val = document.getElementById('targetUrl').value.trim();
-      if (!val) return alert('URL을 입력해주세요.');
+      linkForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const parsed = parseSafeHttpUrl(targetInput.value);
+        if (!parsed) {
+          outputBox.classList.add('d-none');
+          showError('올바른 웹 주소(예: https://youtube.com/...)를 입력해주세요.');
+          targetInput.focus();
+          return;
+        }
 
-      const finalUrl = /^https?:\/\//i.test(val) ? val : 'https://' + val;
-      const base = window.location.origin + window.location.pathname;
-      document.getElementById('resultUrl').value = `${base}?u=${encodeURIComponent(finalUrl)}`;
-      document.getElementById('outputBox').style.display = 'block';
-    }
-
-    function copyLink() {
-      const box = document.getElementById('resultUrl');
-      box.select();
-      navigator.clipboard.writeText(box.value).then(() => {
-        alert('카톡 공유용 링크가 복사되었습니다!');
+        showError('');
+        const generated = `${getEscapeBaseUrl()}?u=${encodeURIComponent(parsed.href)}`;
+        resultInput.value = generated;
+        testOpenBtn.href = generated;
+        outputBox.classList.remove('d-none');
       });
-    }
+
+      resultInput.addEventListener('click', () => resultInput.select());
+
+      copyBtn.addEventListener('click', async () => {
+        const ok = await copyTextSafe(resultInput.value, resultInput);
+        flashButtonLabel(copyBtn, ok ? '복사되었습니다 ✓' : '직접 선택해 복사하세요', '링크 복사하기');
+      });
+    })();
   </script>
 </body>
 </html>
