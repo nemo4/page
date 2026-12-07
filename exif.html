@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEMO | 이미지 메타데이터 분석 &amp; 일괄 변환</title>
+  <meta name="description" content="서버 업로드 없이 브라우저에서 이미지 EXIF/GPS 메타데이터를 조회하고 일괄 적용 및 날짜 오프셋 변환을 수행합니다.">
+
+  <!-- PWA 매니페스트 및 아이콘 설정 -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo_192.png">
+  <meta name="theme-color" content="#212529">
+
+  <!-- Bootstrap 5.3 (커스텀 CSS 0줄) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <!-- EXIF 읽기(exifr), JPEG EXIF 쓰기(piexifjs), 일괄 ZIP 압축(JSZip), 지도 선택(Leaflet) -->
+  <script src="https://cdn.jsdelivr.net/npm/exifr@7/dist/full.umd.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+  <link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
+</head>
+<body class="d-flex flex-column min-vh-100 bg-dark">
+
+  <!-- 공용 SVG 심볼 -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="d-none" aria-hidden="true">
+    <symbol id="nemo-logo" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#000" />
+      <rect x="7" y="7" width="86" height="86" fill="none" stroke="#fff" stroke-width="6" />
+      <line x1="50" y1="7" x2="50" y2="93" stroke="#fff" stroke-width="5" />
+      <line x1="7" y1="50" x2="93" y2="50" stroke="#fff" stroke-width="5" />
+      <path d="M 20 42 L 20 18 L 36 34 L 36 18" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
+      <path d="M 80 18 L 61 18 L 61 42 L 80 42 M 61 30 L 76 30" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
+      <path d="M 20 82 L 20 58 L 28 70 L 36 58 L 36 82" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="square" />
+      <rect x="61" y="58" width="19" height="24" fill="none" stroke="#fff" stroke-width="5.5" />
+    </symbol>
+  </svg>
+
+  <!-- Header (Navbar) -->
+  <header class="sticky-top border-bottom bg-body-tertiary">
+    <nav class="navbar navbar-expand-md py-2">
+      <div class="container" style="max-width: 920px;">
+        <a href="./" class="navbar-brand d-flex align-items-center gap-2">
+          <svg width="32" height="32" class="rounded border" aria-hidden="true"><use href="#nemo-logo" /></svg>
+          <span class="lh-1">
+            <strong class="d-block fs-6">NEMO</strong>
+            <small class="text-body-secondary fs-6" style="--bs-text-opacity: .75; font-size: .7rem !important;">UTILITY HUB</small>
+          </span>
+        </a>
+
+        <div class="d-flex align-items-center gap-2 order-md-3">
+          <span class="badge rounded-pill text-bg-success bg-opacity-25 text-success-emphasis border border-success-subtle">● READY</span>
+          <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="메뉴 열기">
+            <span class="navbar-toggler-icon"></span>
+          </button>
+        </div>
+
+        <div class="collapse navbar-collapse order-md-2" id="mainNav">
+          <ul class="navbar-nav ms-md-4 gap-md-1">
+            <li class="nav-item"><a class="nav-link" href="./">탈출 링크</a></li>
+            <li class="nav-item"><a class="nav-link active" href="./exif.html">메타데이터</a></li>
+            <li class="nav-item"><a class="nav-link" href="./#roadmap">도구 목록</a></li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container flex-grow-1 py-5" style="max-width: 900px;">
+    <section class="text-center mb-4">
+      <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">EXIF INSPECTOR &amp; BATCH CONVERTER</span></div>
+      <h1 class="display-6 fw-bold mb-2">이미지 메타데이터 도구</h1>
+      <p class="text-body-secondary mx-auto mb-0" style="max-width: 580px;">
+        기준 이미지의 메타데이터를 상세 조회하고, 여러 JPEG 이미지에 선택한 메타데이터를 일괄 복사하거나 촬영 날짜 오프셋(+1일 등)을 적용합니다.
+      </p>
+    </section>
+
+    <!-- STEP 1: 기준 이미지 업로드 -->
+    <section class="card bg-body-secondary border-primary-subtle shadow-lg mb-4" aria-labelledby="upload-title">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="badge text-bg-primary">STEP 01</span>
+          <span class="badge text-bg-secondary bg-opacity-25 text-body-secondary">LOCAL ONLY · NO UPLOAD</span>
+        </div>
+        <h2 class="h5 fw-bold mb-1" id="upload-title">기준 이미지 분석 (선택 사항)</h2>
+        <p class="text-body-secondary small mb-3">메타데이터를 조회하거나 다른 파일에 복사할 기준 이미지를 업로드하세요. 날짜 오프셋만 변환할 경우 바로 아래 STEP 02로 이동해도 됩니다.</p>
+
+        <label
+          id="dropZone"
+          for="fileInput"
+          class="d-block border border-2 border-secondary-subtle rounded-3 p-4 text-center bg-body-tertiary"
+          role="button"
+          tabindex="0"
+        >
+          <div class="fw-semibold mb-1">여기를 클릭하거나 기준 이미지 파일을 드롭하세요</div>
+          <div class="small text-body-secondary">JPEG, PNG, WebP, HEIC 조회 지원 · 추출된 항목을 체크해 STEP 02에서 일괄 복사 가능</div>
+          <input type="file" id="fileInput" class="d-none" accept="image/*,.heic,.heif" />
+        </label>
+
+        <div id="statusAlert" class="alert alert-warning py-2 small mt-3 mb-0 d-none" role="alert"></div>
+      </div>
+    </section>
+
+    <!-- STEP 1 결과 영역 -->
+    <section id="resultSection" class="d-none mb-4" aria-live="polite">
+      <!-- 미리보기 + 핵심 요약 -->
+      <div class="card bg-body-secondary shadow-sm mb-4">
+        <div class="card-body p-4">
+          <div class="row g-4 align-items-center">
+            <div class="col-md-4 text-center">
+              <img id="previewImg" src="" alt="업로드된 이미지 미리보기" class="img-fluid rounded border bg-dark" style="max-height: 220px; object-fit: contain;" />
+            </div>
+            <div class="col-md-8">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <h2 class="h5 fw-bold text-break mb-0" id="summaryFileName">-</h2>
+                <span class="badge text-bg-secondary" id="summaryTagCount">0개 항목</span>
+              </div>
+
+              <div class="row row-cols-2 g-2 small mb-3">
+                <div class="col">
+                  <div class="p-2 rounded bg-body-tertiary border">
+                    <div class="text-body-secondary">해상도 / 크기</div>
+                    <div class="fw-semibold" id="summaryDimension">-</div>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="p-2 rounded bg-body-tertiary border">
+                    <div class="text-body-secondary">촬영 일시 (EXIF)</div>
+                    <div class="fw-semibold" id="summaryDate">-</div>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="p-2 rounded bg-body-tertiary border">
+                    <div class="text-body-secondary">기기 / 렌즈</div>
+                    <div class="fw-semibold text-truncate" id="summaryDevice">-</div>
+                  </div>
+                </div>
+                <div class="col">
+                  <div class="p-2 rounded bg-body-tertiary border">
+                    <div class="text-body-secondary">GPS 위치</div>
+                    <div class="fw-semibold" id="summaryGps">-</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-primary" id="copyAllJsonBtn">전체 JSON 복사</button>
+                <button type="button" class="btn btn-sm btn-success" id="copySelectedBtn" disabled>선택 항목 복사 (0)</button>
+                <button type="button" class="btn btn-sm btn-warning d-none" id="saveSingleEditedBtn" disabled>수정본 저장 (JPEG)</button>
+                <button type="button" class="btn btn-sm btn-info" id="openGpsMapBtn">지도에서 위치 선택</button>
+                <a id="mapLinkBtn" class="btn btn-sm btn-outline-info d-none" href="#" target="_blank" rel="noopener noreferrer">지도에서 위치 보기</a>
+                <button type="button" class="btn btn-sm btn-outline-secondary ms-md-auto" id="clearSelectionBtn">선택 해제</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 상세 메타데이터 테이블 -->
+      <div class="card bg-body-secondary shadow-sm">
+        <div class="card-body p-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h3 class="h6 fw-bold mb-0">상세 메타데이터 목록 (체크한 항목만 수정 · 일괄 복사 가능)</h3>
+            <input type="search" id="searchInput" class="form-control form-control-sm" style="max-width: 260px;" placeholder="태그명 또는 값 검색..." aria-label="메타데이터 검색" />
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center gap-1 mb-2">
+            <span class="small text-body-secondary me-1">빠른 선택 프리셋:</span>
+            <button type="button" class="btn btn-sm btn-outline-info py-0 px-2 preset-select" data-preset="device">기기/렌즈/저작권</button>
+            <button type="button" class="btn btn-sm btn-outline-info py-0 px-2 preset-select" data-preset="camera">촬영 설정</button>
+            <button type="button" class="btn btn-sm btn-outline-info py-0 px-2 preset-select" data-preset="gps">GPS 위치</button>
+            <button type="button" class="btn btn-sm btn-outline-info py-0 px-2 preset-select" data-preset="all">쓰기 가능 전체</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 preset-select" data-preset="none">전체 해제</button>
+          </div>
+
+          <div id="categoryTabs" class="d-flex flex-wrap gap-1 mb-3" role="tablist" aria-label="메타데이터 분류"></div>
+
+          <div class="table-responsive border rounded" style="max-height: 360px;">
+            <table class="table table-dark table-hover table-sm align-middle mb-0">
+              <thead class="sticky-top bg-dark">
+                <tr class="text-body-secondary small">
+                  <th style="width: 38px;" class="text-center">
+                    <input type="checkbox" class="form-check-input" id="selectAllCheckbox" aria-label="현재 목록 전체 선택" />
+                  </th>
+                  <th style="width: 110px;">분류</th>
+                  <th style="width: 220px;">태그 (Key)</th>
+                  <th>값 (Value)</th>
+                </tr>
+              </thead>
+              <tbody id="metaTableBody" class="small"></tbody>
+            </table>
+          </div>
+          <div id="emptyFilterMsg" class="text-center text-body-secondary small py-4 d-none">
+            검색 조건에 일치하는 메타데이터가 없습니다.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2 & 3: 일괄 적용 모드 -->
+    <section class="card bg-body-secondary border-success-subtle shadow-lg" aria-labelledby="batch-title">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="badge text-bg-success">STEP 02 · 일괄 적용 모드</span>
+          <span class="badge text-bg-secondary bg-opacity-25 text-body-secondary">JPEG 무손실 EXIF 패치</span>
+        </div>
+        <h2 class="h5 fw-bold mb-1" id="batch-title">메타데이터 일괄 변환 및 다운로드</h2>
+        <p class="text-body-secondary small mb-4">화질 재압축 없이 대상 JPEG 파일의 EXIF 헤더만 수정한 뒤 ZIP으로 묶어 저장합니다.</p>
+
+        <!-- 적용 규칙 설정 -->
+        <div class="row g-3 mb-4">
+          <!-- 규칙 A: 기준 이미지 메타데이터 복사 -->
+          <div class="col-md-6">
+            <div class="p-3 rounded border bg-body-tertiary h-100">
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="optCopySource" />
+                <label class="form-check-label fw-bold" for="optCopySource">STEP 01 체크 항목 일괄 적용</label>
+              </div>
+              <p class="small text-body-secondary mb-2">STEP 01 상세 목록에서 체크한 항목(수정값 포함)을 대상 JPEG 파일에 복사합니다. 체크하지 않은 항목은 변경되지 않습니다.</p>
+
+              <div class="small p-2 rounded border bg-dark">
+                <div class="text-info-emphasis mb-1" id="sourceReadyHint">기준 이미지를 먼저 업로드하면 활성화됩니다.</div>
+                <div class="text-body-secondary">
+                  현재 쓰기 가능 선택 항목: <strong class="text-body" id="checkedWritableCount">0</strong>개
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 규칙 B: 날짜/시간 차이(오프셋) 적용 -->
+          <div class="col-md-6">
+            <div class="p-3 rounded border bg-body-tertiary h-100">
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="optDateOffset" checked />
+                <label class="form-check-label fw-bold" for="optDateOffset">날짜 / 시간 차이(오프셋) 일괄 적용</label>
+              </div>
+              <p class="small text-body-secondary mb-2">각 파일의 기존 EXIF 촬영 일시에 지정한 시간 차이를 더하거나 뺍니다.</p>
+
+              <div class="row g-2 mb-2">
+                <div class="col-3">
+                  <label class="form-label small text-body-secondary mb-1" for="offsetDays">일(Day)</label>
+                  <input type="number" class="form-control form-control-sm" id="offsetDays" value="1" step="1" />
+                </div>
+                <div class="col-3">
+                  <label class="form-label small text-body-secondary mb-1" for="offsetHours">시(Hour)</label>
+                  <input type="number" class="form-control form-control-sm" id="offsetHours" value="0" step="1" />
+                </div>
+                <div class="col-3">
+                  <label class="form-label small text-body-secondary mb-1" for="offsetMins">분(Min)</label>
+                  <input type="number" class="form-control form-control-sm" id="offsetMins" value="0" step="1" />
+                </div>
+                <div class="col-3">
+                  <label class="form-label small text-body-secondary mb-1" for="offsetSecs">초(Sec)</label>
+                  <input type="number" class="form-control form-control-sm" id="offsetSecs" value="0" step="1" />
+                </div>
+              </div>
+
+              <div class="d-flex flex-wrap gap-1 mb-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 preset-offset" data-d="1" data-h="0">+1일</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 preset-offset" data-d="-1" data-h="0">-1일</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 preset-offset" data-d="0" data-h="9">+9시간</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 preset-offset" data-d="0" data-h="-9">-9시간</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 preset-offset" data-d="0" data-h="0">초기화</button>
+              </div>
+
+              <div class="form-check small">
+                <input class="form-check-input" type="checkbox" id="optFallbackFileDate" checked />
+                <label class="form-check-label text-body-secondary" for="optFallbackFileDate">
+                  EXIF 날짜가 없는 사진은 파일 수정일 기준으로 생성
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 대상 파일 다중 업로드 -->
+        <label
+          id="batchDropZone"
+          for="batchFileInput"
+          class="d-block border border-2 border-secondary-subtle rounded-3 p-4 text-center bg-body-tertiary mb-3"
+          role="button"
+          tabindex="0"
+        >
+          <div class="fw-semibold mb-1">변환할 대상 JPEG 파일들을 선택하거나 끌어다 놓으세요 (다중 선택 가능)</div>
+          <div class="small text-body-secondary">업로드 즉시 변경 전/후 날짜 및 적용 태그 미리보기가 표시됩니다.</div>
+          <input type="file" id="batchFileInput" class="d-none" accept="image/jpeg,.jpg,.jpeg,image/*" multiple />
+        </label>
+
+        <div id="batchAlert" class="alert alert-danger py-2 small d-none" role="alert"></div>
+
+        <!-- 대상 파일 미리보기 테이블 -->
+        <div id="batchQueueWrap" class="d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <span class="small fw-semibold" id="batchCountText">0개 파일 대기 중</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="clearBatchBtn">목록 비우기</button>
+          </div>
+
+          <div class="table-responsive border rounded mb-3" style="max-height: 300px;">
+            <table class="table table-dark table-hover table-sm align-middle mb-0">
+              <thead class="sticky-top bg-dark">
+                <tr class="text-body-secondary small">
+                  <th>파일명</th>
+                  <th style="width: 90px;">형식</th>
+                  <th style="width: 170px;">변경 전 날짜</th>
+                  <th style="width: 170px;">변경 후 예상 날짜</th>
+                  <th style="width: 120px;">상태</th>
+                </tr>
+              </thead>
+              <tbody id="batchTableBody" class="small"></tbody>
+            </table>
+          </div>
+
+          <div id="batchProgressWrap" class="progress mb-3 d-none" style="height: 20px;">
+            <div id="batchProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%;">0%</div>
+          </div>
+
+          <button type="button" id="runBatchBtn" class="btn btn-success w-100 fw-bold py-2">
+            일괄 변환 및 ZIP 다운로드
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- GPS 지도 선택 모달 -->
+  <div class="modal fade" id="gpsMapModal" tabindex="-1" aria-labelledby="gpsMapModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content bg-body-secondary">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold" id="gpsMapModalLabel">지도에서 GPS 위치 선택 / 수정</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+        </div>
+        <div class="modal-body">
+          <form id="mapSearchForm" class="input-group input-group-sm mb-2">
+            <input type="text" id="mapSearchInput" class="form-control" placeholder="장소 또는 주소 검색 (예: 서울 시청, 강남역)" aria-label="장소 검색" />
+            <button type="submit" class="btn btn-outline-primary" id="mapSearchBtn">검색</button>
+          </form>
+          <div id="mapSearchStatus" class="small text-body-secondary mb-2">지도를 클릭하거나 마커를 드래그하여 좌표를 선택하세요.</div>
+          <div id="gpsLeafletMap" class="rounded border w-100 bg-dark" style="height: 360px;"></div>
+        </div>
+        <div class="modal-footer justify-content-between">
+          <span class="small font-monospace text-info-emphasis" id="mapPickedCoord">위도: -, 경도: -</span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">취소</button>
+            <button type="button" class="btn btn-sm btn-primary fw-semibold" id="applyMapGpsBtn">이 위치로 적용</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="border-top bg-body-tertiary py-4 text-center text-body-secondary small">
+    <div class="container d-flex flex-column align-items-center gap-2">
+      <svg width="24" height="24" class="rounded border opacity-75" aria-hidden="true"><use href="#nemo-logo" /></svg>
+      <span>© NEMO Studio. All rights reserved.</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+          console.error('SW Error:', err);
+        });
+      }
+
+      // ---------------------------------------------------------------
+      // 공용 유틸
+      // ---------------------------------------------------------------
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes < 0) return '-';
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function formatDateLocal(d) {
+        if (!(d instanceof Date) || Number.isNaN(d.getTime())) return String(d);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function parseExifDateString(str) {
+        if (typeof str !== 'string') return null;
+        const m = str.trim().match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+        if (!m) return null;
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]));
+        return Number.isNaN(d.getTime()) ? null : d;
+      }
+
+      function formatExifDateString(d) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}:${pad(d.getMonth() + 1)}:${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('파일을 읽을 수 없습니다.'));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function dataUrlToUint8Array(dataUrl) {
+        const base64 = dataUrl.split(',')[1];
+        const bin = atob(base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        return bytes;
+      }
+
+      function isJpegFile(file) {
+        return file.type === 'image/jpeg' || /\.(jpe?g)$/i.test(file.name);
+      }
+
+      function degToDmsRational(deg) {
+        const abs = Math.abs(deg);
+        const d = Math.floor(abs);
+        const minFloat = (abs - d) * 60;
+        const m = Math.floor(minFloat);
+        const s = Math.round((minFloat - m) * 60 * 10000);
+        return [[d, 1], [m, 1], [s, 10000]];
+      }
+
+      function cloneJsonSafe(val) {
+        return JSON.parse(JSON.stringify(val));
+      }
+
+      // ---------------------------------------------------------------
+      // STEP 1: 기준 이미지 분석기
+      // ---------------------------------------------------------------
+      const fileInput = document.getElementById('fileInput');
+      const dropZone = document.getElementById('dropZone');
+      const statusAlert = document.getElementById('statusAlert');
+      const resultSection = document.getElementById('resultSection');
+
+      const previewImg = document.getElementById('previewImg');
+      const summaryFileName = document.getElementById('summaryFileName');
+      const summaryTagCount = document.getElementById('summaryTagCount');
+      const summaryDimension = document.getElementById('summaryDimension');
+      const summaryDate = document.getElementById('summaryDate');
+      const summaryDevice = document.getElementById('summaryDevice');
+      const summaryGps = document.getElementById('summaryGps');
+      const mapLinkBtn = document.getElementById('mapLinkBtn');
+
+      const copyAllJsonBtn = document.getElementById('copyAllJsonBtn');
+      const copySelectedBtn = document.getElementById('copySelectedBtn');
+      const saveSingleEditedBtn = document.getElementById('saveSingleEditedBtn');
+      const clearSelectionBtn = document.getElementById('clearSelectionBtn');
+
+      const searchInput = document.getElementById('searchInput');
+      const categoryTabs = document.getElementById('categoryTabs');
+      const metaTableBody = document.getElementById('metaTableBody');
+      const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+      const emptyFilterMsg = document.getElementById('emptyFilterMsg');
+
+      let currentPreviewUrl = null;
+      let allRows = [];
+      let selectedIds = new Set();
+      let editedValues = new Map(); // id -> 사용자가 수정한 문자열 값
+      let activeCategory = 'ALL';
+      let sourceFileObj = null;
+      let sourcePiexifObj = null; // 기준 이미지가 JPEG일 때 piexif 원본 구조 보관
+      let sourceParsedSegments = null;
+      let sourceGpsCoords = null;
+
+      const CATEGORY_LABELS = {
+        FILE: '파일 정보',
+        ifd0: 'IFD0 (기본)',
+        exif: 'EXIF (촬영)',
+        gps: 'GPS (위치)',
+        ifd1: 'IFD1 (썸네일)',
+        iptc: 'IPTC',
+        xmp: 'XMP',
+        icc: 'ICC 프로파일',
+        jfif: 'JFIF',
+        ihdr: 'IHDR (PNG)'
+      };
+
+      // exifr 키 -> piexif (IFD, TagId, 타입) 매핑 (체크박스 선택 수정/복사 지원)
+      function getPiexifMapping() {
+        if (!window.piexif) return {};
+        const { ImageIFD, ExifIFD } = window.piexif;
+        return {
+          'ifd0:Make': { ifd: '0th', tag: ImageIFD.Make, type: 'ascii' },
+          'ifd0:Model': { ifd: '0th', tag: ImageIFD.Model, type: 'ascii' },
+          'ifd0:Software': { ifd: '0th', tag: ImageIFD.Software, type: 'ascii' },
+          'ifd0:ModifyDate': { ifd: '0th', tag: ImageIFD.DateTime, type: 'date' },
+          'ifd0:DateTime': { ifd: '0th', tag: ImageIFD.DateTime, type: 'date' },
+          'ifd0:Artist': { ifd: '0th', tag: ImageIFD.Artist, type: 'ascii' },
+          'ifd0:Copyright': { ifd: '0th', tag: ImageIFD.Copyright, type: 'ascii' },
+          'ifd0:Orientation': { ifd: '0th', tag: ImageIFD.Orientation, type: 'int' },
+          'ifd0:ImageDescription': { ifd: '0th', tag: ImageIFD.ImageDescription, type: 'ascii' },
+          'exif:DateTimeOriginal': { ifd: 'Exif', tag: ExifIFD.DateTimeOriginal, type: 'date' },
+          'exif:DateTimeDigitized': { ifd: 'Exif', tag: ExifIFD.DateTimeDigitized, type: 'date' },
+          'exif:CreateDate': { ifd: 'Exif', tag: ExifIFD.DateTimeDigitized, type: 'date' },
+          'exif:LensMake': { ifd: 'Exif', tag: ExifIFD.LensMake, type: 'ascii' },
+          'exif:LensModel': { ifd: 'Exif', tag: ExifIFD.LensModel, type: 'ascii' },
+          'exif:ExposureTime': { ifd: 'Exif', tag: ExifIFD.ExposureTime, type: 'rational' },
+          'exif:FNumber': { ifd: 'Exif', tag: ExifIFD.FNumber, type: 'rational' },
+          'exif:ISO': { ifd: 'Exif', tag: ExifIFD.ISOSpeedRatings, type: 'int' },
+          'exif:ISOSpeedRatings': { ifd: 'Exif', tag: ExifIFD.ISOSpeedRatings, type: 'int' },
+          'exif:FocalLength': { ifd: 'Exif', tag: ExifIFD.FocalLength, type: 'rational' },
+          'exif:FocalLengthIn35mmFormat': { ifd: 'Exif', tag: ExifIFD.FocalLengthIn35mmFilm, type: 'int' },
+          'exif:ExposureBiasValue': { ifd: 'Exif', tag: ExifIFD.ExposureBiasValue, type: 'srational' },
+          'exif:ExposureCompensation': { ifd: 'Exif', tag: ExifIFD.ExposureBiasValue, type: 'srational' },
+          'exif:MaxApertureValue': { ifd: 'Exif', tag: ExifIFD.MaxApertureValue, type: 'rational' },
+          'exif:ApertureValue': { ifd: 'Exif', tag: ExifIFD.ApertureValue, type: 'rational' },
+          'exif:ShutterSpeedValue': { ifd: 'Exif', tag: ExifIFD.ShutterSpeedValue, type: 'srational' },
+          'exif:BrightnessValue': { ifd: 'Exif', tag: ExifIFD.BrightnessValue, type: 'srational' }
+        };
+      }
+
+      function getWritableSpec(id) {
+        const map = getPiexifMapping();
+        if (map[id]) return map[id];
+        if (id === 'gps:latitude') return { ifd: 'GPS', type: 'gps_lat' };
+        if (id === 'gps:longitude') return { ifd: 'GPS', type: 'gps_lon' };
+        return null;
+      }
+
+      function toRationalPair(rawStr, allowNegative) {
+        const s = String(rawStr).trim();
+        const frac = s.match(/^(-?\d+)\s*\/\s*(\d+)$/);
+        if (frac) {
+          const num = parseInt(frac[1], 10);
+          const den = parseInt(frac[2], 10);
+          if (!den || (!allowNegative && num < 0)) throw new Error('올바른 분수 값이 아닙니다.');
+          return [num, den];
+        }
+        const numVal = Number(s);
+        if (!Number.isFinite(numVal) || (!allowNegative && numVal < 0)) {
+          throw new Error('올바른 숫자 값이 아닙니다.');
+        }
+        const decMatch = s.match(/\.(\d+)/);
+        const scale = decMatch ? Math.pow(10, Math.min(decMatch[1].length, 4)) : 1;
+        return [Math.round(numVal * scale), scale];
+      }
+
+      function parseEditedTagValue(spec, rawStr) {
+        const trimmed = String(rawStr).trim();
+        if (spec.type === 'ascii') return trimmed;
+        if (spec.type === 'int') {
+          const n = parseInt(trimmed, 10);
+          if (!Number.isFinite(n) || n < 0) throw new Error('0 이상의 정수를 입력해주세요.');
+          return n;
+        }
+        if (spec.type === 'rational') return toRationalPair(trimmed, false);
+        if (spec.type === 'srational') return toRationalPair(trimmed, true);
+        if (spec.type === 'date') {
+          const normalized = trimmed.replace(/^(\d{4})-(\d{2})-(\d{2})/, '$1:$2:$3');
+          if (/^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$/.test(normalized)) return normalized;
+          const d = new Date(trimmed);
+          if (Number.isNaN(d.getTime())) throw new Error('날짜 형식(YYYY:MM:DD HH:MM:SS)을 확인해주세요.');
+          return formatExifDateString(d);
+        }
+        if (spec.type === 'gps_lat' || spec.type === 'gps_lon') {
+          const n = Number(trimmed);
+          if (!Number.isFinite(n)) throw new Error('올바른 GPS 좌표를 입력해주세요.');
+          return n;
+        }
+        return trimmed;
+      }
+
+      function showAlert(msg) {
+        if (!msg) {
+          statusAlert.textContent = '';
+          statusAlert.classList.add('d-none');
+          return;
+        }
+        statusAlert.textContent = msg;
+        statusAlert.classList.remove('d-none');
+      }
+
+      function formatMetaValue(val) {
+        if (val === null || val === undefined) return '';
+        if (val instanceof Date) return formatDateLocal(val);
+        if (val instanceof Uint8Array || ArrayBuffer.isView(val)) {
+          return `[Binary ${val.byteLength} bytes]`;
+        }
+        if (Array.isArray(val)) {
+          if (val.length > 16) return `[Array(${val.length})] ${val.slice(0, 8).join(', ')}...`;
+          return val.join(', ');
+        }
+        if (typeof val === 'object') {
+          try { return JSON.stringify(val); } catch { return String(val); }
+        }
+        if (typeof val === 'number' && !Number.isInteger(val)) {
+          return Number(val.toFixed(6)).toString();
+        }
+        return String(val);
+      }
+
+      function getImageDimensions(objectUrl) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+          img.onerror = () => resolve(null);
+          img.src = objectUrl;
+        });
+      }
+
+      async function copyJsonText(obj, btn, defaultLabel) {
+        const json = JSON.stringify(obj, (_, v) => (v instanceof Uint8Array ? `[Binary ${v.byteLength} bytes]` : v), 2);
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(json);
+            btn.textContent = '복사 완료 ✓';
+            setTimeout(() => { btn.textContent = defaultLabel; }, 1600);
+            return;
+          } catch {}
+        }
+        showAlert('클립보드 자동 복사가 차단되었습니다. 브라우저 권한을 확인해주세요.');
+      }
+
+      function countWritableSelected() {
+        let count = 0;
+        for (const id of selectedIds) {
+          if (getWritableSpec(id) || id.startsWith('gps:')) count++;
+        }
+        return count;
+      }
+
+      function updateSelectionButtons() {
+        const count = selectedIds.size;
+        const writableCount = countWritableSelected();
+        copySelectedBtn.textContent = `선택 항목 복사 (${count})`;
+        copySelectedBtn.disabled = count === 0;
+        saveSingleEditedBtn.disabled = !sourcePiexifObj || writableCount === 0;
+        document.getElementById('checkedWritableCount').textContent = String(writableCount);
+      }
+
+      function getFilteredRows() {
+        const keyword = searchInput.value.trim().toLowerCase();
+        return allRows.filter((row) => {
+          if (activeCategory !== 'ALL' && row.category !== activeCategory) return false;
+          if (!keyword) return true;
+          return row.key.toLowerCase().includes(keyword) || row.valueText.toLowerCase().includes(keyword);
+        });
+      }
+
+      function renderCategoryTabs() {
+        const counts = new Map();
+        for (const row of allRows) {
+          counts.set(row.category, (counts.get(row.category) || 0) + 1);
+        }
+
+        categoryTabs.innerHTML = '';
+        const categories = ['ALL', ...counts.keys()];
+        for (const cat of categories) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = activeCategory === cat;
+          btn.className = `btn btn-sm ${isActive ? 'btn-primary' : 'btn-outline-secondary'}`;
+          const label = cat === 'ALL' ? '전체' : (CATEGORY_LABELS[cat] || cat.toUpperCase());
+          const cnt = cat === 'ALL' ? allRows.length : counts.get(cat);
+          btn.textContent = `${label} (${cnt})`;
+          btn.addEventListener('click', () => {
+            activeCategory = cat;
+            renderCategoryTabs();
+            renderTable();
+          });
+          categoryTabs.appendChild(btn);
+        }
+      }
+
+      function syncSelectAllCheckbox(filtered) {
+        selectAllCheckbox.checked = filtered.length > 0 && filtered.every((r) => selectedIds.has(r.id));
+      }
+
+      function renderTable() {
+        const filtered = getFilteredRows();
+        metaTableBody.innerHTML = '';
+
+        if (filtered.length === 0) {
+          emptyFilterMsg.classList.remove('d-none');
+          selectAllCheckbox.checked = false;
+          return;
+        }
+        emptyFilterMsg.classList.add('d-none');
+
+        const fragment = document.createDocumentFragment();
+        let allVisibleSelected = true;
+
+        for (const row of filtered) {
+          const tr = document.createElement('tr');
+          const isChecked = selectedIds.has(row.id);
+          if (!isChecked) allVisibleSelected = false;
+
+          const tdCheck = document.createElement('td');
+          tdCheck.className = 'text-center';
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.className = 'form-check-input';
+          cb.checked = isChecked;
+          cb.setAttribute('aria-label', `${row.key} 선택`);
+          cb.addEventListener('change', () => {
+            if (cb.checked) selectedIds.add(row.id);
+            else selectedIds.delete(row.id);
+            updateSelectionButtons();
+            renderTable();
+            renderBatchPreview();
+          });
+          tdCheck.appendChild(cb);
+
+          const tdCat = document.createElement('td');
+          const catBadge = document.createElement('span');
+          catBadge.className = 'badge text-bg-secondary bg-opacity-25 text-body-secondary';
+          catBadge.textContent = CATEGORY_LABELS[row.category] || row.category;
+          tdCat.appendChild(catBadge);
+
+          const tdKey = document.createElement('td');
+          tdKey.className = 'font-monospace text-info-emphasis text-break';
+          tdKey.textContent = row.key;
+
+          const tdVal = document.createElement('td');
+          tdVal.className = 'font-monospace text-break';
+
+          const spec = getWritableSpec(row.id);
+          if (isChecked && spec) {
+            const wrap = document.createElement('div');
+            wrap.className = 'd-flex align-items-center gap-2';
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'form-control form-control-sm font-monospace';
+            input.value = editedValues.has(row.id) ? editedValues.get(row.id) : row.valueText;
+            input.setAttribute('aria-label', `${row.key} 값 수정`);
+
+            const modBadge = document.createElement('span');
+            modBadge.className = 'badge text-bg-warning flex-shrink-0';
+            modBadge.textContent = '수정됨';
+            if (!editedValues.has(row.id) || editedValues.get(row.id) === row.valueText) {
+              modBadge.classList.add('d-none');
+            }
+
+            input.addEventListener('input', () => {
+              if (input.value === row.valueText) {
+                editedValues.delete(row.id);
+                modBadge.classList.add('d-none');
+              } else {
+                editedValues.set(row.id, input.value);
+                modBadge.classList.remove('d-none');
+              }
+              renderBatchPreview();
+            });
+
+            wrap.append(input, modBadge);
+            if (spec.type === 'gps_lat' || spec.type === 'gps_lon') {
+              const mapBtn = document.createElement('button');
+              mapBtn.type = 'button';
+              mapBtn.className = 'btn btn-sm btn-outline-info flex-shrink-0';
+              mapBtn.textContent = '지도';
+              mapBtn.addEventListener('click', openGpsPickerModal);
+              wrap.appendChild(mapBtn);
+            }
+            tdVal.appendChild(wrap);
+          } else {
+            tdVal.textContent = row.valueText;
+          }
+
+          tr.append(tdCheck, tdCat, tdKey, tdVal);
+          fragment.appendChild(tr);
+        }
+
+        metaTableBody.appendChild(fragment);
+        selectAllCheckbox.checked = filtered.length > 0 && allVisibleSelected;
+      }
+
+      async function handleSourceFile(file) {
+        if (!file) return;
+        showAlert('');
+
+        if (currentPreviewUrl) {
+          URL.revokeObjectURL(currentPreviewUrl);
+          currentPreviewUrl = null;
+        }
+
+        currentPreviewUrl = URL.createObjectURL(file);
+        previewImg.src = currentPreviewUrl;
+
+        const dimensions = await getImageDimensions(currentPreviewUrl);
+        sourceFileObj = file;
+        sourceParsedSegments = null;
+        sourceGpsCoords = null;
+        sourcePiexifObj = null;
+
+        if (!window.exifr) {
+          showAlert('메타데이터 파서(exifr)를 불러오지 못했습니다. 네트워크 연결을 확인해주세요.');
+        } else {
+          try {
+            sourceParsedSegments = await window.exifr.parse(file, {
+              tiff: true, exif: true, gps: true, iptc: true, xmp: true,
+              icc: true, jfif: true, ihdr: true,
+              translateKeys: true, translateValues: true, reviveValues: true, mergeOutput: false
+            });
+            sourceGpsCoords = await window.exifr.gps(file).catch(() => null);
+          } catch (err) {
+            console.error(err);
+            showAlert('일부 메타데이터를 해석하지 못했습니다. 파일 정보만 표시합니다.');
+          }
+        }
+
+        if (window.piexif && isJpegFile(file)) {
+          try {
+            const dataUrl = await readFileAsDataUrl(file);
+            sourcePiexifObj = window.piexif.load(dataUrl);
+          } catch {
+            sourcePiexifObj = null;
+          }
+        }
+
+        allRows = [];
+        selectedIds.clear();
+        editedValues.clear();
+        activeCategory = 'ALL';
+        searchInput.value = '';
+
+        const fileInfo = {
+          FileName: file.name,
+          FileSize: `${formatBytes(file.size)} (${file.size.toLocaleString()} bytes)`,
+          MimeType: file.type || '알 수 없음',
+          Resolution: dimensions ? `${dimensions.width} × ${dimensions.height} px` : '브라우저 미지원 형식(HEIC 등)',
+          FileModified: formatDateLocal(new Date(file.lastModified))
+        };
+
+        for (const [key, val] of Object.entries(fileInfo)) {
+          allRows.push({ id: `FILE:${key}`, category: 'FILE', key, valueText: String(val), rawValue: val });
+        }
+
+        if (sourceParsedSegments && typeof sourceParsedSegments === 'object') {
+          for (const [segment, fields] of Object.entries(sourceParsedSegments)) {
+            if (!fields || typeof fields !== 'object') continue;
+            for (const [key, val] of Object.entries(fields)) {
+              const valueText = formatMetaValue(val);
+              if (!valueText) continue;
+              allRows.push({ id: `${segment}:${key}`, category: segment, key, valueText, rawValue: val });
+            }
+          }
+        } else {
+          showAlert('이 이미지에는 저장된 EXIF/메타데이터가 없거나 지원되지 않는 포맷입니다.');
+        }
+
+        summaryFileName.textContent = file.name;
+        summaryTagCount.textContent = `${allRows.length}개 항목`;
+        summaryDimension.textContent = dimensions
+          ? `${dimensions.width}×${dimensions.height} · ${formatBytes(file.size)}`
+          : formatBytes(file.size);
+
+        const exifSeg = sourceParsedSegments?.exif || {};
+        const ifd0Seg = sourceParsedSegments?.ifd0 || {};
+        const dateVal = exifSeg.DateTimeOriginal || exifSeg.CreateDate || ifd0Seg.ModifyDate;
+        summaryDate.textContent = dateVal ? formatMetaValue(dateVal) : '정보 없음';
+
+        const deviceParts = [ifd0Seg.Make, ifd0Seg.Model, exifSeg.LensModel].filter(Boolean);
+        summaryDevice.textContent = deviceParts.length ? deviceParts.join(' · ') : '정보 없음';
+
+        if (sourceGpsCoords && Number.isFinite(sourceGpsCoords.latitude) && Number.isFinite(sourceGpsCoords.longitude)) {
+          const lat = sourceGpsCoords.latitude.toFixed(6);
+          const lon = sourceGpsCoords.longitude.toFixed(6);
+          summaryGps.textContent = `${lat}, ${lon}`;
+          mapLinkBtn.href = `https://www.google.com/maps?q=${lat},${lon}`;
+          mapLinkBtn.classList.remove('d-none');
+        } else {
+          summaryGps.textContent = '위치 정보 없음';
+          mapLinkBtn.classList.add('d-none');
+        }
+
+        document.getElementById('sourceReadyHint').textContent = sourcePiexifObj
+          ? `기준 이미지 로드됨 (${file.name})`
+          : `기준 이미지 로드됨 (비-JPEG: 주요 태그 변환 복사)`;
+
+        saveSingleEditedBtn.classList.toggle('d-none', !sourcePiexifObj);
+        resultSection.classList.remove('d-none');
+        updateSelectionButtons();
+        renderCategoryTabs();
+        renderTable();
+        renderBatchPreview();
+      }
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) handleSourceFile(e.target.files[0]);
+      });
+
+      dropZone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-primary');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-primary');
+        });
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer?.files;
+        if (files && files[0]) handleSourceFile(files[0]);
+      });
+
+      searchInput.addEventListener('input', renderTable);
+
+      selectAllCheckbox.addEventListener('change', () => {
+        const filtered = getFilteredRows();
+        for (const row of filtered) {
+          if (selectAllCheckbox.checked) selectedIds.add(row.id);
+          else selectedIds.delete(row.id);
+        }
+        updateSelectionButtons();
+        renderTable();
+        renderBatchPreview();
+      });
+
+      clearSelectionBtn.addEventListener('click', () => {
+        selectedIds.clear();
+        editedValues.clear();
+        updateSelectionButtons();
+        renderTable();
+        renderBatchPreview();
+      });
+
+      saveSingleEditedBtn.addEventListener('click', async () => {
+        if (!sourceFileObj || !sourcePiexifObj || !window.piexif) return;
+        showAlert('');
+        try {
+          const dataUrl = await readFileAsDataUrl(sourceFileObj);
+          const targetExif = window.piexif.load(dataUrl);
+          applyCheckedRowsToTarget(targetExif);
+          const exifBytes = window.piexif.dump(targetExif);
+          const patchedDataUrl = window.piexif.insert(exifBytes, dataUrl);
+          const blob = new Blob([dataUrlToUint8Array(patchedDataUrl)], { type: 'image/jpeg' });
+          const outName = sourceFileObj.name.replace(/(\.[^.]+)?$/, '_edited.jpg');
+
+          const dlUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = dlUrl;
+          a.download = outName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+        } catch (err) {
+          showAlert(err?.message || 'EXIF 수정본 생성 중 오류가 발생했습니다.');
+        }
+      });
+
+      copyAllJsonBtn.addEventListener('click', () => {
+        const out = {};
+        for (const row of allRows) {
+          if (!out[row.category]) out[row.category] = {};
+          out[row.category][row.key] = row.rawValue instanceof Date ? formatDateLocal(row.rawValue) : row.rawValue;
+        }
+        copyJsonText(out, copyAllJsonBtn, '전체 JSON 복사');
+      });
+
+      copySelectedBtn.addEventListener('click', () => {
+        const out = {};
+        for (const row of allRows) {
+          if (!selectedIds.has(row.id)) continue;
+          if (!out[row.category]) out[row.category] = {};
+          out[row.category][row.key] = row.rawValue instanceof Date ? formatDateLocal(row.rawValue) : row.rawValue;
+        }
+        copyJsonText(out, copySelectedBtn, `선택 항목 복사 (${selectedIds.size})`);
+      });
+
+      // ---------------------------------------------------------------
+      // STEP 2 & 3: 일괄 적용 모드
+      // ---------------------------------------------------------------
+      const optCopySource = document.getElementById('optCopySource');
+      const optDateOffset = document.getElementById('optDateOffset');
+      const optFallbackFileDate = document.getElementById('optFallbackFileDate');
+      const offsetDays = document.getElementById('offsetDays');
+      const offsetHours = document.getElementById('offsetHours');
+      const offsetMins = document.getElementById('offsetMins');
+      const offsetSecs = document.getElementById('offsetSecs');
+
+      const batchDropZone = document.getElementById('batchDropZone');
+      const batchFileInput = document.getElementById('batchFileInput');
+      const batchAlert = document.getElementById('batchAlert');
+      const batchQueueWrap = document.getElementById('batchQueueWrap');
+      const batchCountText = document.getElementById('batchCountText');
+      const batchTableBody = document.getElementById('batchTableBody');
+      const clearBatchBtn = document.getElementById('clearBatchBtn');
+      const batchProgressWrap = document.getElementById('batchProgressWrap');
+      const batchProgressBar = document.getElementById('batchProgressBar');
+      const runBatchBtn = document.getElementById('runBatchBtn');
+
+      let batchItems = []; // { file, supported, origDate, statusText, statusClass }
+
+      function showBatchAlert(msg) {
+        if (!msg) {
+          batchAlert.textContent = '';
+          batchAlert.classList.add('d-none');
+          return;
+        }
+        batchAlert.textContent = msg;
+        batchAlert.classList.remove('d-none');
+      }
+
+      function getOffsetMs() {
+        const d = Number(offsetDays.value) || 0;
+        const h = Number(offsetHours.value) || 0;
+        const m = Number(offsetMins.value) || 0;
+        const s = Number(offsetSecs.value) || 0;
+        return (((d * 24 + h) * 60 + m) * 60 + s) * 1000;
+      }
+
+      function applyPresetSelection(presetName) {
+        selectedIds.clear();
+        if (presetName !== 'none') {
+          const presetGroups = {
+            device: new Set([
+              'ifd0:Make', 'ifd0:Model', 'ifd0:Software', 'ifd0:Artist',
+              'ifd0:Copyright', 'ifd0:ImageDescription', 'exif:LensMake', 'exif:LensModel'
+            ]),
+            camera: new Set([
+              'exif:DateTimeOriginal', 'exif:DateTimeDigitized', 'exif:CreateDate',
+              'exif:ExposureTime', 'exif:FNumber', 'exif:ISO', 'exif:ISOSpeedRatings',
+              'exif:FocalLength', 'exif:FocalLengthIn35mmFormat', 'exif:ExposureBiasValue',
+              'exif:ExposureCompensation'
+            ])
+          };
+
+          for (const row of allRows) {
+            if (presetName === 'all') {
+              if (getWritableSpec(row.id) || row.id.startsWith('gps:')) selectedIds.add(row.id);
+            } else if (presetName === 'gps') {
+              if (row.id.startsWith('gps:')) selectedIds.add(row.id);
+            } else if (presetGroups[presetName]?.has(row.id)) {
+              selectedIds.add(row.id);
+            }
+          }
+        }
+
+        if (selectedIds.size > 0) {
+          optCopySource.checked = true;
+        }
+        updateSelectionButtons();
+        renderTable();
+        renderBatchPreview();
+      }
+
+      document.querySelectorAll('.preset-select').forEach((btn) => {
+        btn.addEventListener('click', () => applyPresetSelection(btn.dataset.preset));
+      });
+
+      function applySourceMetadataToTarget(targetExif) {
+        if (!sourceParsedSegments && !sourcePiexifObj) return;
+        applyCheckedRowsToTarget(targetExif);
+      }
+
+      function applyCheckedRowsToTarget(targetExif) {
+        const { GPSIFD } = window.piexif;
+        targetExif['0th'] = targetExif['0th'] || {};
+        targetExif['Exif'] = targetExif['Exif'] || {};
+        targetExif['GPS'] = targetExif['GPS'] || {};
+
+        let gpsCopied = false;
+        for (const id of selectedIds) {
+          const spec = getWritableSpec(id);
+          const row = allRows.find((r) => r.id === id);
+          const hasEdited = editedValues.has(id) && row && editedValues.get(id) !== row.valueText;
+
+          if (spec && spec.type === 'gps_lat') {
+            const lat = hasEdited ? parseEditedTagValue(spec, editedValues.get(id)) : row?.rawValue;
+            if (Number.isFinite(lat)) {
+              targetExif['GPS'][GPSIFD.GPSLatitudeRef] = lat >= 0 ? 'N' : 'S';
+              targetExif['GPS'][GPSIFD.GPSLatitude] = degToDmsRational(lat);
+            }
+            continue;
+          }
+          if (spec && spec.type === 'gps_lon') {
+            const lon = hasEdited ? parseEditedTagValue(spec, editedValues.get(id)) : row?.rawValue;
+            if (Number.isFinite(lon)) {
+              targetExif['GPS'][GPSIFD.GPSLongitudeRef] = lon >= 0 ? 'E' : 'W';
+              targetExif['GPS'][GPSIFD.GPSLongitude] = degToDmsRational(lon);
+            }
+            continue;
+          }
+
+          if (id.startsWith('gps:') && !gpsCopied) {
+            if (sourcePiexifObj && sourcePiexifObj['GPS'] && Object.keys(sourcePiexifObj['GPS']).length > 0) {
+              targetExif['GPS'] = cloneJsonSafe(sourcePiexifObj['GPS']);
+            }
+            gpsCopied = true;
+            continue;
+          }
+
+          if (!spec) continue;
+
+          if (hasEdited) {
+            targetExif[spec.ifd][spec.tag] = parseEditedTagValue(spec, editedValues.get(id));
+          } else if (sourcePiexifObj && sourcePiexifObj[spec.ifd] && sourcePiexifObj[spec.ifd][spec.tag] !== undefined) {
+            targetExif[spec.ifd][spec.tag] = cloneJsonSafe(sourcePiexifObj[spec.ifd][spec.tag]);
+          } else if (row && row.rawValue !== undefined && row.rawValue !== null) {
+            targetExif[spec.ifd][spec.tag] = parseEditedTagValue(spec, row.valueText);
+          }
+        }
+      }
+
+      function computeExpectedDate(item) {
+        const useCopy = optCopySource.checked && (sourcePiexifObj || sourceParsedSegments);
+        let baseDate = item.origDate;
+
+        if (useCopy) {
+          const dateKeys = ['exif:DateTimeOriginal', 'exif:DateTimeDigitized', 'exif:CreateDate', 'ifd0:ModifyDate', 'ifd0:DateTime'];
+          const checkedDateKey = dateKeys.find((k) => selectedIds.has(k));
+
+          if (checkedDateKey) {
+            if (editedValues.has(checkedDateKey)) {
+              const normalized = editedValues.get(checkedDateKey).trim().replace(/^(\d{4})-(\d{2})-(\d{2})/, '$1:$2:$3');
+              const parsedEdited = parseExifDateString(normalized) || new Date(editedValues.get(checkedDateKey));
+              if (parsedEdited && !Number.isNaN(parsedEdited.getTime())) {
+                baseDate = parsedEdited;
+              }
+            } else {
+              const row = allRows.find((r) => r.id === checkedDateKey);
+              if (row?.rawValue instanceof Date) baseDate = row.rawValue;
+            }
+          }
+        }
+
+        if (!baseDate && optFallbackFileDate.checked) {
+          baseDate = new Date(item.file.lastModified);
+        }
+
+        if (!baseDate) return null;
+        if (!optDateOffset.checked) return baseDate;
+        return new Date(baseDate.getTime() + getOffsetMs());
+      }
+
+      function renderBatchPreview() {
+        if (batchItems.length === 0) {
+          batchQueueWrap.classList.add('d-none');
+          return;
+        }
+        batchQueueWrap.classList.remove('d-none');
+
+        const jpegCount = batchItems.filter((it) => it.supported).length;
+        batchCountText.textContent = `총 ${batchItems.length}개 파일 (JPEG 변환 가능: ${jpegCount}개)`;
+        runBatchBtn.disabled = jpegCount === 0;
+
+        batchTableBody.innerHTML = '';
+        const fragment = document.createDocumentFragment();
+
+        for (const item of batchItems) {
+          const tr = document.createElement('tr');
+
+          const tdName = document.createElement('td');
+          tdName.className = 'text-break';
+          tdName.textContent = item.file.name;
+
+          const tdType = document.createElement('td');
+          const typeBadge = document.createElement('span');
+          typeBadge.className = `badge ${item.supported ? 'text-bg-primary bg-opacity-25 text-primary-emphasis' : 'text-bg-warning bg-opacity-25 text-warning-emphasis'}`;
+          typeBadge.textContent = item.supported ? 'JPEG' : '미지원';
+          tdType.appendChild(typeBadge);
+
+          const tdOrig = document.createElement('td');
+          tdOrig.className = 'font-monospace text-body-secondary';
+          tdOrig.textContent = item.origDate ? formatExifDateString(item.origDate) : 'EXIF 날짜 없음';
+
+          const tdNext = document.createElement('td');
+          tdNext.className = 'font-monospace text-info-emphasis';
+          if (item.supported) {
+            const expected = computeExpectedDate(item);
+            tdNext.textContent = expected ? formatExifDateString(expected) : '-';
+          } else {
+            tdNext.textContent = '건너뜀';
+          }
+
+          const tdStatus = document.createElement('td');
+          const stSpan = document.createElement('span');
+          stSpan.className = `small ${item.statusClass || 'text-body-secondary'}`;
+          stSpan.textContent = item.statusText || (item.supported ? '대기' : 'JPEG만 지원');
+          tdStatus.appendChild(stSpan);
+
+          tr.append(tdName, tdType, tdOrig, tdNext, tdStatus);
+          fragment.appendChild(tr);
+        }
+
+        batchTableBody.appendChild(fragment);
+      }
+
+      async function addBatchFiles(fileList) {
+        showBatchAlert('');
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+
+        for (const file of files) {
+          const supported = isJpegFile(file);
+          let origDate = null;
+
+          if (supported && window.exifr) {
+            try {
+              const ex = await window.exifr.parse(file, { pick: ['DateTimeOriginal', 'CreateDate', 'ModifyDate'] });
+              const rawD = ex?.DateTimeOriginal || ex?.CreateDate || ex?.ModifyDate;
+              if (rawD instanceof Date && !Number.isNaN(rawD.getTime())) {
+                origDate = rawD;
+              }
+            } catch {}
+          }
+
+          batchItems.push({
+            file,
+            supported,
+            origDate,
+            statusText: supported ? '대기' : '미지원 포맷',
+            statusClass: supported ? 'text-body-secondary' : 'text-warning'
+          });
+        }
+
+        renderBatchPreview();
+      }
+
+      batchFileInput.addEventListener('change', (e) => {
+        if (e.target.files) addBatchFiles(e.target.files);
+        batchFileInput.value = '';
+      });
+
+      batchDropZone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          batchFileInput.click();
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        batchDropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          batchDropZone.classList.add('border-success');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        batchDropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          batchDropZone.classList.remove('border-success');
+        });
+      });
+
+      batchDropZone.addEventListener('drop', (e) => {
+        if (e.dataTransfer?.files) addBatchFiles(e.dataTransfer.files);
+      });
+
+      clearBatchBtn.addEventListener('click', () => {
+        batchItems = [];
+        showBatchAlert('');
+        batchProgressWrap.classList.add('d-none');
+        renderBatchPreview();
+      });
+
+      // 옵션 변경 시 미리보기 즉시 갱신
+      [optCopySource, optDateOffset, optFallbackFileDate, offsetDays, offsetHours, offsetMins, offsetSecs].forEach((el) => {
+        el.addEventListener('input', renderBatchPreview);
+        el.addEventListener('change', renderBatchPreview);
+      });
+
+      document.querySelectorAll('.preset-offset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          offsetDays.value = btn.dataset.d;
+          offsetHours.value = btn.dataset.h;
+          offsetMins.value = '0';
+          offsetSecs.value = '0';
+          renderBatchPreview();
+        });
+      });
+
+      // 일괄 변환 및 ZIP 다운로드 실행
+      runBatchBtn.addEventListener('click', async () => {
+        showBatchAlert('');
+
+        if (!window.piexif || !window.JSZip) {
+          showBatchAlert('변환 라이브러리(piexifjs / JSZip)를 불러오지 못했습니다. 네트워크를 확인해주세요.');
+          return;
+        }
+
+        const useCopy = optCopySource.checked;
+        const useOffset = optDateOffset.checked;
+
+        if (!useCopy && !useOffset) {
+          showBatchAlert('최소 1개 이상의 적용 규칙(메타데이터 복사 또는 날짜 오프셋)을 켜주세요.');
+          return;
+        }
+
+        if (useCopy && !sourcePiexifObj && !sourceParsedSegments) {
+          showBatchAlert('기준 이미지 메타데이터 복사 옵션을 사용하려면 STEP 01에 기준 이미지를 먼저 업로드해주세요.');
+          return;
+        }
+
+        if (useCopy && countWritableSelected() === 0) {
+          showBatchAlert('STEP 01 상세 목록에서 쓰기 가능한 EXIF/GPS 태그를 1개 이상 체크하거나 프리셋 버튼을 눌러 선택해주세요.');
+          return;
+        }
+
+        const targets = batchItems.filter((it) => it.supported);
+        if (targets.length === 0) return;
+
+        runBatchBtn.disabled = true;
+        batchProgressWrap.classList.remove('d-none');
+        batchProgressBar.style.width = '0%';
+        batchProgressBar.textContent = `0 / ${targets.length}`;
+
+        const zip = new window.JSZip();
+        const { ImageIFD, ExifIFD } = window.piexif;
+        const offsetMs = getOffsetMs();
+        let successCount = 0;
+
+        for (let i = 0; i < targets.length; i++) {
+          const item = targets[i];
+          try {
+            const dataUrl = await readFileAsDataUrl(item.file);
+            let targetExif;
+            try {
+              targetExif = window.piexif.load(dataUrl);
+            } catch {
+              targetExif = { '0th': {}, 'Exif': {}, 'GPS': {}, 'Interop': {}, '1st': {}, 'thumbnail': null };
+            }
+
+            if (useCopy) {
+              applySourceMetadataToTarget(targetExif);
+            }
+
+            if (useOffset) {
+              targetExif['0th'] = targetExif['0th'] || {};
+              targetExif['Exif'] = targetExif['Exif'] || {};
+
+              const dateFields = [
+                ['Exif', ExifIFD.DateTimeOriginal],
+                ['Exif', ExifIFD.DateTimeDigitized],
+                ['0th', ImageIFD.DateTime]
+              ];
+
+              const baseRaw =
+                targetExif['Exif'][ExifIFD.DateTimeOriginal] ||
+                targetExif['Exif'][ExifIFD.DateTimeDigitized] ||
+                targetExif['0th'][ImageIFD.DateTime];
+
+              const parsedBase = parseExifDateString(baseRaw) ||
+                (optFallbackFileDate.checked ? new Date(item.file.lastModified) : null);
+
+              if (parsedBase) {
+                for (const [ifd, tag] of dateFields) {
+                  const cur = parseExifDateString(targetExif[ifd][tag]) || parsedBase;
+                  const shifted = new Date(cur.getTime() + offsetMs);
+                  targetExif[ifd][tag] = formatExifDateString(shifted);
+                }
+              }
+            }
+
+            const exifBytes = window.piexif.dump(targetExif);
+            const patchedDataUrl = window.piexif.insert(exifBytes, dataUrl);
+            const binary = dataUrlToUint8Array(patchedDataUrl);
+
+            zip.file(item.file.name, binary);
+            item.statusText = '변환 완료 ✓';
+            item.statusClass = 'text-success';
+            successCount++;
+          } catch (err) {
+            console.error(err);
+            item.statusText = '실패 (EXIF 오류)';
+            item.statusClass = 'text-danger';
+          }
+
+          const pct = Math.round(((i + 1) / targets.length) * 100);
+          batchProgressBar.style.width = `${pct}%`;
+          batchProgressBar.textContent = `${i + 1} / ${targets.length}`;
+        }
+
+        renderBatchPreview();
+
+        if (successCount > 0) {
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          const downloadUrl = URL.createObjectURL(zipBlob);
+          const a = document.createElement('a');
+          a.href = downloadUrl;
+          a.download = `nemo_exif_batch_${Date.now()}.zip`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(downloadUrl), 5000);
+        } else {
+          showBatchAlert('변환에 성공한 파일이 없습니다.');
+        }
+
+        runBatchBtn.disabled = false;
+      });
+
+      // ---------------------------------------------------------------
+      // GPS 지도 선택 모달 (Leaflet + OpenStreetMap)
+      // ---------------------------------------------------------------
+      const openGpsMapBtn = document.getElementById('openGpsMapBtn');
+      const gpsMapModalEl = document.getElementById('gpsMapModal');
+      const mapSearchForm = document.getElementById('mapSearchForm');
+      const mapSearchInput = document.getElementById('mapSearchInput');
+      const mapSearchStatus = document.getElementById('mapSearchStatus');
+      const mapPickedCoord = document.getElementById('mapPickedCoord');
+      const applyMapGpsBtn = document.getElementById('applyMapGpsBtn');
+
+      let gpsModalInstance = null;
+      let leafletMap = null;
+      let leafletMarker = null;
+      let pickedLat = 37.5665;
+      let pickedLon = 126.9780;
+
+      function updatePickedDisplay(lat, lon) {
+        pickedLat = lat;
+        pickedLon = lon;
+        mapPickedCoord.textContent = `위도: ${lat.toFixed(6)}, 경도: ${lon.toFixed(6)}`;
+      }
+
+      function getCurrentGpsOrDefault() {
+        const latRow = allRows.find((r) => r.id === 'gps:latitude');
+        const lonRow = allRows.find((r) => r.id === 'gps:longitude');
+        const latRaw = editedValues.has('gps:latitude') ? editedValues.get('gps:latitude') : latRow?.rawValue;
+        const lonRaw = editedValues.has('gps:longitude') ? editedValues.get('gps:longitude') : lonRow?.rawValue;
+        const lat = Number(latRaw);
+        const lon = Number(lonRaw);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) return [lat, lon];
+        return [37.5665, 126.9780];
+      }
+
+      function setMarkerPosition(lat, lon, pan) {
+        updatePickedDisplay(lat, lon);
+        if (leafletMarker) leafletMarker.setLatLng([lat, lon]);
+        if (leafletMap && pan) leafletMap.setView([lat, lon], Math.max(leafletMap.getZoom(), 14));
+      }
+
+      function openGpsPickerModal() {
+        if (!window.L || !window.bootstrap) {
+          showAlert('지도 라이브러리(Leaflet)를 불러오지 못했습니다. 네트워크를 확인해주세요.');
+          return;
+        }
+        const [initLat, initLon] = getCurrentGpsOrDefault();
+        updatePickedDisplay(initLat, initLon);
+        mapSearchStatus.textContent = '지도를 클릭하거나 마커를 드래그하여 좌표를 선택하세요.';
+
+        if (!gpsModalInstance) {
+          gpsModalInstance = new window.bootstrap.Modal(gpsMapModalEl);
+        }
+        gpsModalInstance.show();
+      }
+
+      gpsMapModalEl.addEventListener('shown.bs.modal', () => {
+        if (!window.L) return;
+        if (!leafletMap) {
+          leafletMap = window.L.map('gpsLeafletMap').setView([pickedLat, pickedLon], 14);
+          window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+          }).addTo(leafletMap);
+
+          leafletMarker = window.L.marker([pickedLat, pickedLon], { draggable: true }).addTo(leafletMap);
+          leafletMarker.on('dragend', () => {
+            const pos = leafletMarker.getLatLng();
+            updatePickedDisplay(pos.lat, pos.lng);
+          });
+          leafletMap.on('click', (e) => {
+            setMarkerPosition(e.latlng.lat, e.latlng.lng, false);
+          });
+        } else {
+          setMarkerPosition(pickedLat, pickedLon, true);
+        }
+        setTimeout(() => leafletMap.invalidateSize(), 50);
+      });
+
+      mapSearchForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const query = mapSearchInput.value.trim();
+        if (!query) return;
+
+        mapSearchStatus.textContent = '장소를 검색하는 중...';
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
+          const list = await res.json();
+          if (Array.isArray(list) && list.length > 0) {
+            const lat = Number(list[0].lat);
+            const lon = Number(list[0].lon);
+            setMarkerPosition(lat, lon, true);
+            mapSearchStatus.textContent = `검색 결과: ${list[0].display_name}`;
+          } else {
+            mapSearchStatus.textContent = '검색 결과가 없습니다. 다른 키워드를 입력해주세요.';
+          }
+        } catch {
+          mapSearchStatus.textContent = '장소 검색에 실패했습니다. 지도에서 직접 클릭해 주세요.';
+        }
+      });
+
+      function upsertGpsRow(id, key, numVal) {
+        const strVal = numVal.toFixed(6);
+        let row = allRows.find((r) => r.id === id);
+        if (!row) {
+          row = { id, category: 'gps', key, valueText: strVal, rawValue: numVal };
+          allRows.push(row);
+          editedValues.set(id, strVal);
+        } else if (strVal !== row.valueText) {
+          editedValues.set(id, strVal);
+        } else {
+          editedValues.delete(id);
+        }
+        selectedIds.add(id);
+      }
+
+      applyMapGpsBtn.addEventListener('click', () => {
+        upsertGpsRow('gps:latitude', 'latitude', pickedLat);
+        upsertGpsRow('gps:longitude', 'longitude', pickedLon);
+
+        const latStr = pickedLat.toFixed(6);
+        const lonStr = pickedLon.toFixed(6);
+        summaryGps.textContent = `${latStr}, ${lonStr} (수정됨)`;
+        summaryTagCount.textContent = `${allRows.length}개 항목`;
+        mapLinkBtn.href = `https://www.google.com/maps?q=${latStr},${lonStr}`;
+        mapLinkBtn.classList.remove('d-none');
+
+        updateSelectionButtons();
+        renderCategoryTabs();
+        renderTable();
+        renderBatchPreview();
+        gpsModalInstance?.hide();
+      });
+
+      openGpsMapBtn.addEventListener('click', openGpsPickerModal);
+    })();
+  </script>
+</body>
+</html>
