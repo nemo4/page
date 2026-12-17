@@ -1,5 +1,5 @@
 /*
- * NEMO 공통 레이아웃 (index.html / exif.html / camera.html 공용)
+ * NEMO 공통 레이아웃 (index.html / exif.html / camera.html / privacy.html 공용)
  * - 헤더 메뉴, 푸터, 로고 SVG 심볼은 이 파일에서만 수정합니다.
  * - 사용법:
  *   1) <body> 바로 아래 (defer 금지: 본문보다 먼저 그려야 헤더 깜빡임이 없음)
@@ -84,11 +84,62 @@
     '</header>';
 
   // ===== 푸터 =====
+  // 푸터 '안내' 링크: 항목 추가는 여기서
+  const FOOTER_INFO_ITEMS = [
+    { page: 'privacy.html', href: './privacy.html', label: '개인정보 처리방침', strong: true },
+    { href: 'https://github.com/nemo4/page/issues', label: '문의 (GitHub)', external: true }
+  ];
+
+  // 푸터 링크 한 줄 생성 (현재 페이지면 aria-current 표시)
+  function renderFooterLink(item) {
+    const active = item.page === current;
+    const cls = item.strong ? 'link-body-emphasis fw-semibold' : 'link-secondary';
+    const ext = item.external
+      ? ' <span aria-hidden="true">↗</span><span class="visually-hidden">(외부 사이트)</span>'
+      : '';
+    // 외부 링크(문의)는 새 탭으로 열어 작업 중인 페이지를 유지 (키즈 게임은 복귀 버튼이 있어 같은 탭 유지)
+    const target = item.external && item.href.indexOf('github.com') !== -1 ? ' target="_blank" rel="noopener noreferrer"' : '';
+    return '<li><a class="' + cls + ' link-underline-opacity-0 link-underline-opacity-75-hover" href="' + item.href + '"' +
+      target + (active ? ' aria-current="page"' : '') + '>' + item.label + ext + '</a></li>';
+  }
+
+  // 푸터 '도구' 목록은 헤더 메뉴(NAV_ITEMS)를 재사용 (앵커 메뉴인 '도구 목록'은 제외)
+  const FOOTER_TOOL_ITEMS = NAV_ITEMS.filter(function (item) { return item.page || item.external; });
+
+  const PRIVACY_BADGE_CLASS = 'badge rounded-pill bg-success bg-opacity-10 text-success-emphasis border border-success-subtle fw-normal px-3 py-2';
+
   const FOOTER_HTML =
-    '<footer class="border-top bg-body-tertiary py-4 text-center text-body-secondary small">' +
-      '<div class="container d-flex flex-column align-items-center gap-2">' +
-        '<svg width="24" height="24" class="rounded border opacity-75" aria-hidden="true"><use href="#nemo-logo" /></svg>' +
-        '<span>© NEMO Studio. All rights reserved.</span>' +
+    '<footer class="border-top bg-body-tertiary pt-4 pb-3 text-body-secondary small">' +
+      '<div class="container" style="max-width: 920px;">' +
+        // 개인정보 안내 문구
+        '<div class="d-flex flex-wrap justify-content-center gap-2 mb-4">' +
+          '<span class="' + PRIVACY_BADGE_CLASS + '">🔒 회원가입·쿠키·추적 없음</span>' +
+          '<span class="' + PRIVACY_BADGE_CLASS + '">📱 이미지는 기기 안에서만 처리</span>' +
+        '</div>' +
+        '<div class="row g-4 mb-3">' +
+          // 소개
+          '<div class="col-12 col-md-5">' +
+            '<div class="d-flex align-items-center gap-2 mb-2">' +
+              '<svg width="28" height="28" class="rounded border" aria-hidden="true"><use href="#nemo-logo" /></svg>' +
+              '<strong class="text-body">NEMO UTILITY HUB</strong>' +
+            '</div>' +
+            '<p class="mb-0">설치·가입 없이 브라우저에서 바로 쓰는<br>개인용 유틸리티 모음입니다.</p>' +
+          '</div>' +
+          // 도구
+          '<div class="col-6 col-md-4">' +
+            '<div class="fw-semibold text-body mb-2">도구</div>' +
+            '<ul class="list-unstyled d-grid gap-1 mb-0">' + FOOTER_TOOL_ITEMS.map(renderFooterLink).join('') + '</ul>' +
+          '</div>' +
+          // 안내
+          '<div class="col-6 col-md-3">' +
+            '<div class="fw-semibold text-body mb-2">안내</div>' +
+            '<ul class="list-unstyled d-grid gap-1 mb-0">' + FOOTER_INFO_ITEMS.map(renderFooterLink).join('') + '</ul>' +
+          '</div>' +
+        '</div>' +
+        '<div class="border-top pt-3 d-flex flex-column flex-md-row justify-content-between align-items-center gap-1">' +
+          '<span>© ' + new Date().getFullYear() + ' NEMO Studio. All rights reserved.</span>' +
+          '<span class="opacity-75">Made with plain HTML · No tracking</span>' +
+        '</div>' +
       '</div>' +
     '</footer>';
 
