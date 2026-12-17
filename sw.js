@@ -1,4 +1,6 @@
 // 초경량 서비스 워커
+// 현재는 캐시 없이 네트워크 통과 방식이라 별도 캐시 목록/버전이 없음.
+// 캐시를 도입할 경우 공통 헤더 스크립트(nav.js)도 반드시 캐시 대상에 포함할 것.
 self.addEventListener('install', (e) => {
   self.skipWaiting();
 });
