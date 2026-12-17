@@ -6,8 +6,8 @@
 - **CDN 라이브러리 허용 기준:**
   - UI 스타일링은 커스텀 CSS를 최소화하기 위해 **Bootstrap 5.3 CDN**을 사용합니다.
   - 브라우저 단독으로 처리하기 복잡한 특수 기능(예: EXIF 메타데이터 파싱/삽입 `piexifjs`, ZIP 압축 `JSZip`, 지도 선택 `Leaflet`, 인터랙티브 이미지 크롭·회전 `Cropper.js`)에 한해 검증된 경량 단일 목적 라이브러리의 CDN 연결을 허용합니다.
-- **파일 구조 유지:** 기존 페이지(`index.html`, `go.html`, `exif.html`, `camera.html`, `openWeb.html`, `openYoutube.html`, `nav.js`, `sw.js`, `manifest.json`) 구조를 유지하며 불필요하게 파일을 분리하지 않습니다.
-- **공통 헤더:** `index.html`, `exif.html`, `camera.html`의 상단 메뉴와 로고 SVG 심볼(`#nemo-logo`)은 `nav.js` 한 곳에서만 관리합니다. 각 페이지에는 `<body>` 바로 아래에 `<nemo-header></nemo-header>`와 `<script src="nav.js"></script>`(defer 금지)만 두고, 헤더 HTML을 페이지에 다시 복사하지 않습니다. 메뉴 추가·변경은 `nav.js`의 `NAV_ITEMS` 배열에서 합니다.
+- **파일 구조 유지:** 기존 페이지(`index.html`, `go.html`, `exif.html`, `camera.html`, `openWeb.html`, `openYoutube.html`, `layout.js`, `sw.js`, `manifest.json`) 구조를 유지하며 불필요하게 파일을 분리하지 않습니다.
+- **공통 레이아웃:** `index.html`, `exif.html`, `camera.html`의 상단 메뉴(헤더), 푸터, 로고 SVG 심볼(`#nemo-logo`)은 `layout.js` 한 곳에서만 관리합니다. 각 페이지에는 `<body>` 바로 아래에 `<nemo-header></nemo-header>`와 `<script src="layout.js"></script>`(defer 금지), 본문 맨 아래에 `<nemo-footer></nemo-footer>`만 두고, 헤더·푸터 HTML을 페이지에 다시 복사하지 않습니다. 메뉴 추가·변경은 `NAV_ITEMS` 배열, 푸터 변경은 `FOOTER_HTML`에서 합니다.
 - `go.html`은 인앱 브라우저 탈출 전용 초경량 리다이렉트 페이지이므로 외부 CDN 없이 인라인 코드로 유지합니다.
 
 ## 2. PWA 및 캐시 관리 규칙 (중요)

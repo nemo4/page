@@ -1,10 +1,13 @@
 /*
- * NEMO 공통 헤더 (index.html / exif.html / camera.html 공용)
- * - 헤더 메뉴와 로고 SVG 심볼은 이 파일에서만 수정합니다.
- * - 사용법: <body> 바로 아래에 아래 두 줄을 둡니다. (defer 금지: 본문보다 먼저 그려야 깜빡임이 없음)
- *     <nemo-header></nemo-header>
- *     <script src="nav.js"></script>
- * - 구형 인앱 웹뷰 호환을 위해 customElements 대신 자리표시 태그를 실제 <header>로 교체하는 방식을 씁니다.
+ * NEMO 공통 레이아웃 (index.html / exif.html / camera.html 공용)
+ * - 헤더 메뉴, 푸터, 로고 SVG 심볼은 이 파일에서만 수정합니다.
+ * - 사용법:
+ *   1) <body> 바로 아래 (defer 금지: 본문보다 먼저 그려야 헤더 깜빡임이 없음)
+ *        <nemo-header></nemo-header>
+ *        <script src="layout.js"></script>
+ *   2) 본문 맨 아래 푸터 자리
+ *        <nemo-footer></nemo-footer>
+ * - 구형 인앱 웹뷰 호환을 위해 customElements 대신 자리표시 태그를 실제 요소로 교체하는 방식을 씁니다.
  *   (교체하지 않고 감싸 두면 sticky-top이 감싼 태그 안에서만 동작해 고정되지 않음)
  */
 (function () {
@@ -80,21 +83,45 @@
       '</nav>' +
     '</header>';
 
-  // 자리표시 태그를 실제 헤더로 교체
-  const slot = document.querySelector('nemo-header');
-  if (!slot) return;
-  const tpl = document.createElement('div');
-  tpl.innerHTML = HEADER_HTML;
-  const frag = document.createDocumentFragment();
-  while (tpl.firstChild) frag.appendChild(tpl.firstChild);
-  slot.parentNode.replaceChild(frag, slot);
+  // ===== 푸터 =====
+  const FOOTER_HTML =
+    '<footer class="border-top bg-body-tertiary py-4 text-center text-body-secondary small">' +
+      '<div class="container d-flex flex-column align-items-center gap-2">' +
+        '<svg width="24" height="24" class="rounded border opacity-75" aria-hidden="true"><use href="#nemo-logo" /></svg>' +
+        '<span>© NEMO Studio. All rights reserved.</span>' +
+      '</div>' +
+    '</footer>';
+
+  // 자리표시 태그(selector)를 html로 교체. 교체했으면 true
+  function replaceSlot(selector, html) {
+    const slot = document.querySelector(selector);
+    if (!slot) return false;
+    const tpl = document.createElement('div');
+    tpl.innerHTML = html;
+    const frag = document.createDocumentFragment();
+    while (tpl.firstChild) frag.appendChild(tpl.firstChild);
+    slot.parentNode.replaceChild(frag, slot);
+    return true;
+  }
+
+  // 헤더: 스크립트가 <body> 맨 위에서 실행되므로 즉시 교체
+  if (replaceSlot('nemo-header', HEADER_HTML)) bindMenuClose();
+
+  // 푸터: 실행 시점엔 아직 파싱 전이므로 문서를 다 읽은 뒤 교체
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { replaceSlot('nemo-footer', FOOTER_HTML); });
+  } else {
+    replaceSlot('nemo-footer', FOOTER_HTML);
+  }
 
   // 모바일: 같은 페이지 안 앵커(#roadmap 등)를 누르면 펼쳐진 메뉴를 닫음
   // (Bootstrap은 defer로 로드되므로 클릭 시점에 확인)
-  const menu = document.getElementById('mainNav');
-  menu.addEventListener('click', function (e) {
-    const link = e.target.closest('a.nav-link');
-    if (!link || !menu.classList.contains('show') || !window.bootstrap) return;
-    window.bootstrap.Collapse.getOrCreateInstance(menu).hide();
-  });
+  function bindMenuClose() {
+    const menu = document.getElementById('mainNav');
+    menu.addEventListener('click', function (e) {
+      const link = e.target.closest('a.nav-link');
+      if (!link || !menu.classList.contains('show') || !window.bootstrap) return;
+      window.bootstrap.Collapse.getOrCreateInstance(menu).hide();
+    });
+  }
 })();

@@ -37,9 +37,9 @@
 </head>
 <body class="d-flex flex-column min-vh-100 bg-dark">
 
-  <!-- 공통 헤더: 메뉴·로고는 nav.js에서만 수정 (defer 금지: 본문보다 먼저 그려 깜빡임 방지) -->
+  <!-- 공통 헤더: 메뉴·로고는 layout.js에서만 수정 (defer 금지: 본문보다 먼저 그려 깜빡임 방지) -->
   <nemo-header></nemo-header>
-  <script src="nav.js"></script>
+  <script src="layout.js"></script>
 
   <!-- [기본 뷰] NEMO TOOLBOX -->
   <main id="hubView" class="container flex-grow-1 py-5 d-none" style="max-width: 720px;">
@@ -153,13 +153,8 @@
     </div>
   </section>
 
-  <!-- Footer -->
-  <footer class="border-top bg-body-tertiary py-4 text-center text-body-secondary small">
-    <div class="container d-flex flex-column align-items-center gap-2">
-      <svg width="24" height="24" class="rounded border opacity-75" aria-hidden="true"><use href="#nemo-logo" /></svg>
-      <span>© NEMO Studio. All rights reserved.</span>
-    </div>
-  </footer>
+  <!-- 공통 푸터: layout.js에서만 수정 -->
+  <nemo-footer></nemo-footer>
 
   <script>
     (function () {
