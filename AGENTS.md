@@ -6,10 +6,10 @@
 - **CDN 라이브러리 허용 기준:**
   - UI 스타일링은 커스텀 CSS를 최소화하기 위해 **Bootstrap 5.3 CDN**을 사용합니다.
   - 브라우저 단독으로 처리하기 복잡한 특수 기능(예: EXIF 메타데이터 파싱/삽입 `piexifjs`, ZIP 압축 `JSZip`, 지도 선택 `Leaflet`, 인터랙티브 이미지 크롭·회전 `Cropper.js`, QR 코드 생성 `qrcode-generator`, QR 코드 해석 `jsQR`)에 한해 검증된 경량 단일 목적 라이브러리의 CDN 연결을 허용합니다.
-- **파일 구조 유지:** 기존 페이지(`index.html`, `link.html`, `qr.html`, `go.html`, `exif.html`, `camera.html`, `openWeb.html`, `openYoutube.html`, `privacy.html`, `layout.js`, `sw.js`, `manifest.json`) 구조를 유지하며 불필요하게 파일을 분리하지 않습니다. 새 도구는 도구 하나당 페이지 하나로 추가합니다.
+- **파일 구조 유지:** 기존 페이지(`index.html`, `link.html`, `qr.html`, `json.html`, `go.html`, `exif.html`, `camera.html`, `openWeb.html`, `openYoutube.html`, `privacy.html`, `layout.js`, `sw.js`, `manifest.json`) 구조를 유지하며 불필요하게 파일을 분리하지 않습니다. 새 도구는 도구 하나당 페이지 하나로 추가합니다.
 - **메인 페이지(`index.html`):** 개인용 유틸리티 허브(도구 런처)입니다. 도구 기능을 직접 넣지 않고 검색·즐겨찾기·최근 사용·전체 도구 카드만 보여 줍니다. 예전 주소 호환을 위해 `?u=`/`?url=`은 `go.html`로, 공유 메뉴(Web Share Target)의 `?share_url=`/`text`/`title`은 `link.html`로 넘기는 스크립트를 유지합니다.
 - **도구 추가 방법:** 새 페이지를 만들고 `layout.js`의 `TOOLS` 배열에 한 줄(`id`, `page`, `href`, `icon`(이모지), `name`, `category`, `nav`, `desc`, 외부 사이트면 `external`)을 추가합니다. 메인 카드·헤더 메뉴(`nav: true`인 것만)·푸터 도구 목록에 자동 반영됩니다. `id`는 즐겨찾기 저장 키이므로 한 번 정하면 바꾸지 않습니다.
-- **공통 레이아웃:** `index.html`, `link.html`, `qr.html`, `exif.html`, `camera.html`, `privacy.html`의 상단 메뉴(헤더), 푸터, 로고 SVG 심볼(`#nemo-logo`)은 `layout.js` 한 곳에서만 관리합니다. 각 페이지에는 `<body>` 바로 아래에 `<nemo-header></nemo-header>`와 `<script src="layout.js"></script>`(defer 금지), 본문 맨 아래에 `<nemo-footer></nemo-footer>`만 두고, 헤더·푸터 HTML을 페이지에 다시 복사하지 않습니다. 메뉴·푸터 도구 목록은 `TOOLS` 배열, 그 밖의 푸터 변경은 `FOOTER_HTML`·`FOOTER_INFO_ITEMS`에서 합니다.
+- **공통 레이아웃:** `index.html`, `link.html`, `qr.html`, `json.html`, `exif.html`, `camera.html`, `privacy.html`의 상단 메뉴(헤더), 푸터, 로고 SVG 심볼(`#nemo-logo`)은 `layout.js` 한 곳에서만 관리합니다. 각 페이지에는 `<body>` 바로 아래에 `<nemo-header></nemo-header>`와 `<script src="layout.js"></script>`(defer 금지), 본문 맨 아래에 `<nemo-footer></nemo-footer>`만 두고, 헤더·푸터 HTML을 페이지에 다시 복사하지 않습니다. 메뉴·푸터 도구 목록은 `TOOLS` 배열, 그 밖의 푸터 변경은 `FOOTER_HTML`·`FOOTER_INFO_ITEMS`에서 합니다.
 - **로컬 저장소:** 즐겨찾기·최근 사용 도구 목록만 `localStorage`(`nemo.hub.v1` 키)에 저장합니다. 저장 항목을 늘리거나 바꾸면 `privacy.html`의 '내 기기에 저장되는 정보'도 함께 고칩니다.
 - **개인정보 처리방침:** `privacy.html`은 실제 동작 기준으로 작성되어 있습니다. 외부 서비스(CDN, 지도 등) 연결, 쿠키·로컬 저장소·분석 도구 사용 여부가 바뀌면 `privacy.html` 내용과 시행일을 함께 갱신하세요.
 - `go.html`은 인앱 브라우저 탈출 전용 초경량 리다이렉트 페이지이므로 외부 CDN 없이 인라인 코드로 유지합니다.

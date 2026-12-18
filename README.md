@@ -11,6 +11,7 @@
 - **메타데이터 (`exif.html`)**: 사진의 EXIF·GPS·촬영 설정 정보를 확인합니다.
 - **탈출 링크 (`link.html`)**: 공유할 URL을 입력하면 인앱 브라우저 우회용 링크(`go.html?u=...`)와 원본 주소 QR을 만듭니다.
 - **QR 읽기 (`qr.html`)**: QR 코드 이미지를 올리거나 붙여넣으면 원본 문자열과 링크(웹 주소·메일·전화·와이파이 정보 등)를 보여 줍니다.
+- **JSON 표 보기 (`json.html`)**: JSON을 붙여 넣거나 파일로 불러오면 표로 보여 줍니다. 중첩 객체를 `a.b` 열로 펼치거나 접어서 보고, 정렬·검색 후 엑셀(TSV)·Markdown·HTML 표로 복사하거나 CSV로 저장합니다.
 - **초경량 리다이렉트 (`go.html`)**: Android(`intent://`) 및 iOS 카카오톡(`kakaotalk://web/openExternal`) 스킴을 통해 외부 브라우저로 빠르게 전환하며, 실패 시 수동 이동 버튼을 제공합니다.
 - **PWA Web Share Target**: 안드로이드 공유 메뉴에서 NEMO 앱으로 링크를 보내면 메인이 받아 `link.html`로 넘기고, 탈출 링크로 변환·복사합니다.
 - **YouTube / 웹 연결 페이지**: 유튜브 앱 및 웹 연결용 `openYoutube.html`, `openWeb.html`을 함께 제공합니다.
@@ -27,6 +28,7 @@
 ├── index.html         # 메인 허브 (도구 검색·즐겨찾기·최근 사용·전체 도구)
 ├── link.html          # 탈출 링크 생성기 + 공유 수신 화면
 ├── qr.html            # QR 코드 이미지 읽기
+├── json.html          # JSON 표 보기
 ├── camera.html        # 이미지 편집 · 포토 변환
 ├── exif.html          # 이미지 메타데이터 조회
 ├── privacy.html       # 개인정보 처리방침

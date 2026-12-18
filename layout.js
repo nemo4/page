@@ -1,5 +1,5 @@
 /*
- * NEMO 공통 레이아웃 (index.html / link.html / qr.html / exif.html / camera.html / privacy.html 공용)
+ * NEMO 공통 레이아웃 (index.html / link.html / qr.html / json.html / exif.html / camera.html / privacy.html 공용)
  * - 도구 목록(TOOLS), 헤더 메뉴, 푸터, 로고 SVG 심볼은 이 파일에서만 수정합니다.
  * - 새 도구 추가: 페이지를 만들고 아래 TOOLS 배열에 한 줄만 추가하면
  *   메인 카드·헤더 메뉴·푸터에 자동으로 반영됩니다.
@@ -40,6 +40,11 @@
       id: 'qr-read', page: 'qr.html', href: './qr.html', icon: '🔳',
       name: 'QR 읽기', category: '링크', nav: true,
       desc: 'QR 코드 이미지를 올리면 안에 담긴 원본 문자열과 링크를 보여 줍니다.'
+    },
+    {
+      id: 'json-table', page: 'json.html', href: './json.html', icon: '📊',
+      name: 'JSON 표 보기', category: '데이터', nav: true,
+      desc: 'JSON을 붙여 넣으면 표로 보여 주고, 엑셀·노션·블로그용으로 복사합니다.'
     },
     {
       // 별도 저장소(nemo4/kids-game) GitHub Pages, 게임 쪽에 허브 복귀 버튼이 있어 같은 탭으로 엶

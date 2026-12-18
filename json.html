@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEMO | JSON 표 보기</title>
+  <meta name="description" content="JSON을 붙여 넣으면 바로 표로 보여 주고, 엑셀·노션·블로그용으로 복사하거나 CSV로 저장합니다. 입력한 내용은 기기 안에서만 처리됩니다.">
+
+  <!-- PWA 매니페스트 및 아이콘 설정 -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo_192.png">
+  <meta name="theme-color" content="#212529">
+
+  <!-- Bootstrap 5.3 (복사 메뉴 드롭다운에 bundle 사용) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+
+  <style>
+    .json-input {
+      min-height: 320px;
+      height: 55vh;
+      resize: vertical;
+      white-space: pre;
+      overflow: auto;
+      tab-size: 2;
+    }
+    .table-wrap {
+      max-height: 70vh;
+      overflow: auto;
+    }
+    /* 표 머리는 스크롤해도 위에 고정 (안쪽 작은 표는 제외) */
+    .json-table > thead > tr > th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--bs-tertiary-bg);
+      white-space: nowrap;
+    }
+    /* 칸이 좁아져 글자가 한 자씩 끊기지 않도록: 짧은 값은 한 줄로 두고 표를 옆으로 스크롤,
+       긴 글(.long)만 낱말 단위로 줄바꿈 */
+    .json-table td,
+    .nested td {
+      white-space: nowrap;
+      vertical-align: top;
+    }
+    .json-table td.long,
+    .nested td.long {
+      white-space: normal;
+      min-width: 14rem;
+      max-width: 320px;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }
+    .sort-btn {
+      color: inherit;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 0;
+    }
+    .sort-btn:hover { text-decoration: underline; }
+    .nested {
+      font-size: .8rem;
+      background: var(--bs-body-bg);
+    }
+    .nested th { white-space: nowrap; color: var(--bs-secondary-color); font-weight: 500; }
+    mark { padding: 0 .1em; }
+    #inputStatus.is-error { cursor: pointer; }
+  </style>
+</head>
+<body class="d-flex flex-column min-vh-100 bg-dark">
+
+  <!-- 공통 헤더: 메뉴·로고·도구 목록(TOOLS)은 layout.js에서만 수정 (defer 금지) -->
+  <nemo-header></nemo-header>
+  <script src="layout.js"></script>
+
+  <main class="container-xl flex-grow-1 py-5">
+    <section class="text-center mb-4">
+      <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">JSON TO TABLE</span></div>
+      <h1 class="display-6 fw-bold mb-2">JSON 표 보기</h1>
+      <p class="text-body-secondary mx-auto mb-0" style="max-width: 520px;">
+        챗GPT·API에서 받은 JSON을 붙여 넣으면 바로 표로 보여 줍니다. 엑셀·노션·블로그에 붙여 넣을 수 있게 복사하거나 CSV로 저장하세요.
+      </p>
+    </section>
+
+    <div class="row g-4">
+      <!-- ① 입력 -->
+      <div class="col-lg-5">
+        <section class="card bg-body-secondary border-primary-subtle shadow-lg h-100" aria-labelledby="input-title">
+          <div class="card-body p-4 d-flex flex-column">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <h2 class="h6 fw-bold mb-0" id="input-title">① JSON 입력</h2>
+              <div class="d-flex flex-wrap gap-1">
+                <button type="button" class="btn btn-sm btn-outline-light" id="sampleBtn">예시</button>
+                <label class="btn btn-sm btn-outline-light mb-0" for="fileInput" role="button">파일</label>
+                <input type="file" id="fileInput" class="d-none" accept=".json,.txt,application/json,text/plain" />
+                <button type="button" class="btn btn-sm btn-outline-light" id="formatBtn">정리</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" id="clearBtn">지우기</button>
+              </div>
+            </div>
+            <label class="visually-hidden" for="jsonInput">JSON 입력</label>
+            <textarea id="jsonInput" class="form-control font-monospace small json-input flex-grow-1" spellcheck="false" autocomplete="off" autocapitalize="off"
+              placeholder="여기에 JSON을 붙여 넣거나 .json 파일을 끌어다 놓으세요.&#10;&#10;챗GPT 답의 ```json 블록을 통째로 붙여 넣어도 됩니다."></textarea>
+            <div id="inputStatus" class="small mt-2 text-body-secondary" aria-live="polite">입력을 기다리는 중</div>
+            <div class="small text-body-tertiary mt-1">입력한 내용은 서버로 보내지 않고 저장하지도 않습니다. 새로고침하면 사라집니다.</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ② 표 -->
+      <div class="col-lg-7">
+        <section class="card bg-body-secondary shadow-sm h-100" aria-labelledby="table-title">
+          <div class="card-body p-4 d-flex flex-column">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+              <h2 class="h6 fw-bold mb-0 me-auto" id="table-title">② 표</h2>
+              <div class="btn-group btn-group-sm" role="group" aria-label="보기 방식">
+                <input type="radio" class="btn-check" name="viewMode" id="modeFlat" value="flat" checked>
+                <label class="btn btn-outline-primary" for="modeFlat" title="중첩된 값을 teams.home 같은 열로 펼칩니다">평평하게</label>
+                <input type="radio" class="btn-check" name="viewMode" id="modeNested" value="nested">
+                <label class="btn btn-outline-primary" for="modeNested" title="중첩된 값을 눌러서 펼치는 작은 표로 보여 줍니다">접어서</label>
+              </div>
+              <input type="search" id="searchInput" class="form-control form-control-sm" style="width: 140px;" placeholder="검색" aria-label="표에서 검색">
+              <div class="dropdown">
+                <button type="button" class="btn btn-sm btn-outline-light dropdown-toggle" id="copyBtn" data-bs-toggle="dropdown" aria-expanded="false">복사</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><button type="button" class="dropdown-item" data-copy="tsv">엑셀·구글 시트용 <span class="text-body-secondary small">(TSV)</span></button></li>
+                  <li><button type="button" class="dropdown-item" data-copy="md">노션·깃허브용 <span class="text-body-secondary small">(Markdown)</span></button></li>
+                  <li><button type="button" class="dropdown-item" data-copy="html">블로그용 <span class="text-body-secondary small">(HTML 표)</span></button></li>
+                </ul>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-light" id="csvBtn">CSV 저장</button>
+            </div>
+            <div id="exportNote" class="small mb-2 d-none" aria-live="polite"></div>
+
+            <!-- 입력이 없을 때 -->
+            <div id="emptyState" class="flex-grow-1 d-flex flex-column justify-content-center align-items-center text-center border border-secondary-subtle rounded-3 p-4 bg-body-tertiary">
+              <div class="fs-2 mb-2">📊</div>
+              <div class="fw-semibold mb-1">JSON을 붙여 넣으면 여기에 표가 나타납니다</div>
+              <div class="small text-body-secondary mb-3">중첩된 객체와 배열도 표로 펼쳐 보여 줍니다.</div>
+              <button type="button" class="btn btn-sm btn-primary" id="sampleBtn2">예시 데이터로 보기</button>
+            </div>
+
+            <div id="tableArea" class="d-none">
+              <div class="table-wrap border border-secondary-subtle rounded-3">
+                <table class="table table-sm table-hover table-striped mb-0 small json-table" id="jsonTable">
+                  <thead></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="text-center mt-2 d-none" id="moreBox">
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="moreBtn">500행 더 보기</button>
+              </div>
+            </div>
+            <div id="tableStatus" class="small mt-2 text-body-secondary" aria-live="polite"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- 공통 푸터: layout.js에서만 수정 -->
+  <nemo-footer></nemo-footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch((err) => {
+          console.error('SW Error:', err);
+        });
+      }
+
+      const PAGE = 500;              // 표에 한 번에 그리는 행 수
+      const BIG_INPUT = 5 * 1024 * 1024; // 이보다 크면 느려질 수 있다고 안내
+      const MAX_TEXT = 80;           // 칸에 보여 줄 최대 글자 수 (넘으면 … 후 마우스를 올리면 전체)
+      const WRAP_TEXT = 24;          // 이보다 긴 글만 칸 안에서 줄바꿈
+
+      const $ = (id) => document.getElementById(id);
+      const input = $('jsonInput');
+      const inputStatus = $('inputStatus');
+      const tableStatus = $('tableStatus');
+      const exportNote = $('exportNote');
+      const emptyState = $('emptyState');
+      const tableArea = $('tableArea');
+      const thead = $('jsonTable').tHead;
+      const tbody = $('jsonTable').tBodies[0];
+      const moreBox = $('moreBox');
+      const copyBtn = $('copyBtn');
+
+      const state = {
+        parsed: undefined,   // 마지막으로 정상 해석된 값
+        table: null,         // { kind, note, records, flatRecords, flatCols, topCols, rowText }
+        fixes: [],
+        errorPos: -1,
+        mode: 'flat',
+        sort: null,          // { col, dir: 1 | -1 }
+        query: '',
+        limit: PAGE
+      };
+
+      // ===== JSON 해석 =====
+      // JSON.parse 대신 직접 해석하는 이유:
+      //  1) 오류 위치(줄·칸)를 브라우저와 상관없이 정확히 알려 주기 위해
+      //  2) 16자리 이상 정수(주문번호·ID 등)가 반올림되지 않게 원문 글자를 보관하기 위해
+      //  3) 챗GPT가 자주 남기는 끝 쉼표([1, 2,])를 받아 주기 위해
+      class RawNum {
+        constructor(raw) {
+          this.raw = raw;
+          this.value = Number(raw);
+        }
+      }
+
+      function parseError(msg, pos) {
+        const e = new Error(msg);
+        e.pos = pos;
+        return e;
+      }
+
+      const NUM_RE = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+      const ESCAPES = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
+
+      function parseJSON(src) {
+        const n = src.length;
+        let i = 0;
+        let depth = 0;
+        let trailingComma = 0;
+
+        const fail = (msg, at) => { throw parseError(msg, at === undefined ? i : at); };
+        const ws = () => {
+          while (i < n) {
+            const c = src.charCodeAt(i);
+            if (c === 32 || c === 10 || c === 13 || c === 9 || c === 0xfeff) i++;
+            else break;
+          }
+        };
+        const endedEarly = (closer) => fail(`JSON이 중간에 끝났어요. 닫는 괄호(${closer})가 빠졌을 수 있어요.`);
+
+        function value() {
+          ws();
+          if (i >= n) fail('JSON이 중간에 끝났어요. 괄호나 따옴표가 닫혔는지 확인해 주세요.');
+          const c = src[i];
+          if (c === '{') return object();
+          if (c === '[') return array();
+          if (c === '"') return string();
+          if (c === '-' || (c >= '0' && c <= '9')) return number();
+          if (src.startsWith('true', i)) { i += 4; return true; }
+          if (src.startsWith('false', i)) { i += 5; return false; }
+          if (src.startsWith('null', i)) { i += 4; return null; }
+          if (c === "'") fail('문자열은 작은따옴표(\') 대신 큰따옴표(")로 감싸야 해요.');
+          const word = (src.slice(i, i + 30).match(/^[^\s,:[\]{}]+/) || [c])[0];
+          if (/^(undefined|NaN|Infinity)$/.test(word)) fail(`${word}는 JSON에서 쓸 수 없는 값이에요. null이나 숫자로 바꿔 주세요.`);
+          fail(`알 수 없는 값이에요: ${word}`);
+        }
+
+        function enter() {
+          if (++depth > 500) fail('너무 깊게 중첩되어 있어요 (500단계 초과).');
+        }
+
+        function object() {
+          enter();
+          i++;
+          const obj = Object.create(null);
+          ws();
+          if (src[i] === '}') { i++; depth--; return obj; }
+          for (;;) {
+            ws();
+            if (i >= n) endedEarly('}');
+            if (src[i] === '}') { trailingComma++; i++; break; } // 쉼표 바로 뒤에 닫힘
+            if (src[i] !== '"') {
+              fail(src[i] === "'" ? '키는 작은따옴표 대신 큰따옴표(")로 감싸야 해요.' : '키는 큰따옴표(")로 감싸야 해요.');
+            }
+            const key = string();
+            ws();
+            if (src[i] !== ':') fail('키 뒤에 콜론(:)이 와야 해요.');
+            i++;
+            obj[key] = value();
+            ws();
+            if (src[i] === ',') { i++; continue; }
+            if (src[i] === '}') { i++; break; }
+            if (i >= n) endedEarly('}');
+            fail('쉼표(,)가 빠졌어요. 앞 항목 뒤에 쉼표를 넣거나 닫는 괄호(})로 끝내 주세요.');
+          }
+          depth--;
+          return obj;
+        }
+
+        function array() {
+          enter();
+          i++;
+          const arr = [];
+          ws();
+          if (src[i] === ']') { i++; depth--; return arr; }
+          for (;;) {
+            ws();
+            if (i >= n) endedEarly(']');
+            if (src[i] === ']') { trailingComma++; i++; break; }
+            arr.push(value());
+            ws();
+            if (src[i] === ',') { i++; continue; }
+            if (src[i] === ']') { i++; break; }
+            if (i >= n) endedEarly(']');
+            fail('쉼표(,)가 빠졌어요. 앞 항목 뒤에 쉼표를 넣거나 닫는 괄호(])로 끝내 주세요.');
+          }
+          depth--;
+          return arr;
+        }
+
+        function string() {
+          const start = i;
+          i++;
+          let out = '';
+          let seg = i;
+          for (;;) {
+            if (i >= n) fail('문자열의 닫는 큰따옴표(")가 빠졌어요.', start);
+            const c = src.charCodeAt(i);
+            if (c === 34) { out += src.slice(seg, i); i++; return out; }
+            if (c === 92) {
+              out += src.slice(seg, i);
+              const e = src[i + 1];
+              if (e !== undefined && Object.prototype.hasOwnProperty.call(ESCAPES, e)) {
+                out += ESCAPES[e];
+                i += 2;
+              } else if (e === 'u' && /^[0-9a-fA-F]{4}$/.test(src.substr(i + 2, 4))) {
+                out += String.fromCharCode(parseInt(src.substr(i + 2, 4), 16));
+                i += 6;
+              } else {
+                fail('잘못된 이스케이프(\\)예요. 역슬래시를 글자로 쓰려면 \\\\처럼 두 번 써 주세요.');
+              }
+              seg = i;
+              continue;
+            }
+            if (c < 32) {
+              fail(c === 10
+                ? '문자열 안에서 줄이 바뀌었어요. 닫는 큰따옴표(")가 빠졌거나, 줄바꿈은 \\n으로 써야 해요.'
+                : '문자열 안에 쓸 수 없는 제어 문자(탭 등)가 있어요.');
+            }
+            i++;
+          }
+        }
+
+        function number() {
+          NUM_RE.lastIndex = i;
+          const m = NUM_RE.exec(src);
+          if (!m) fail('숫자 형식이 잘못됐어요.');
+          const raw = m[0];
+          i += raw.length;
+          const v = Number(raw);
+          // 정확히 표현할 수 없는 큰 정수는 원문을 보관 (표·복사에 원래 숫자 그대로)
+          if (/^-?\d+$/.test(raw) && !Number.isSafeInteger(v)) return new RawNum(raw);
+          return v;
+        }
+
+        const result = value();
+        ws();
+        if (i < n) fail('JSON 뒤에 다른 글자가 더 있어요. 값이 여러 개라면 [ ]로 감싸 배열로 만들어 주세요.');
+        return { value: result, trailingComma };
+      }
+
+      // 챗GPT 답처럼 ```json ... ``` 블록이 섞여 있으면 안쪽만 꺼냄
+      function unfence(text) {
+        const m = text.match(/```[\w-]*[ \t]*\r?\n([\s\S]*?)```/);
+        if (!m) return null;
+        return { inner: m[1], offset: m.index + m[0].indexOf(m[1]) };
+      }
+
+      function lineCol(text, pos) {
+        let line = 1;
+        let last = -1;
+        for (let k = 0; k < pos && k < text.length; k++) {
+          if (text.charCodeAt(k) === 10) { line++; last = k; }
+        }
+        return { line, col: pos - last };
+      }
+
+      // ===== 값 판별·글자로 바꾸기 =====
+      const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof RawNum);
+      const isPrim = (v) => !Array.isArray(v) && !isObj(v);
+      const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+
+      // RawNum을 원문 그대로 쓰는 JSON 문자열화 (indent가 있으면 들여쓰기)
+      function stringify(v, indent, level) {
+        level = level || 0;
+        if (v instanceof RawNum) return v.raw;
+        if (v === null) return 'null';
+        if (typeof v === 'string') return JSON.stringify(v);
+        if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+        const pad = indent ? '\n' + ' '.repeat(indent * (level + 1)) : '';
+        const end = indent ? '\n' + ' '.repeat(indent * level) : '';
+        if (Array.isArray(v)) {
+          if (!v.length) return '[]';
+          return '[' + pad + v.map((x) => stringify(x, indent, level + 1)).join(',' + pad) + end + ']';
+        }
+        const keys = Object.keys(v);
+        if (!keys.length) return '{}';
+        const sep = indent ? ': ' : ':';
+        return '{' + pad + keys.map((k) => JSON.stringify(k) + sep + stringify(v[k], indent, level + 1)).join(',' + pad) + end + '}';
+      }
+
+      // 화면·검색용 글자
+      function displayText(v) {
+        if (v === undefined) return '';
+        if (v === null) return 'null';
+        if (v instanceof RawNum) return v.raw;
+        if (typeof v !== 'object') return String(v);
+        if (Array.isArray(v)) return v.every(isPrim) ? v.map(displayText).join(', ') : stringify(v);
+        return stringify(v);
+      }
+
+      // 복사·저장용 글자 (null은 빈칸)
+      const exportText = (v) => (v === null ? '' : displayText(v));
+
+      // ===== 표 만들기 (변환 규칙) =====
+      function buildTable(data, unwrap) {
+        if (Array.isArray(data)) {
+          if (data.some(isObj)) {
+            return { kind: '객체 배열', note: '', records: data.map((v) => (isObj(v) ? v : { '(값)': v })) };
+          }
+          return { kind: '값 배열', note: '', records: data.map((v, k) => ({ '#': k + 1, '값': v })) };
+        }
+        if (isObj(data)) {
+          // API 응답 {"data":[...], "page":1}처럼 배열 키가 하나면 그 배열을 표로
+          const arrayKeys = unwrap ? Object.keys(data).filter((k) => Array.isArray(data[k]) && data[k].length) : [];
+          if (arrayKeys.length === 1) {
+            const t = buildTable(data[arrayKeys[0]], false);
+            t.note = `${arrayKeys[0]} 배열을 표로 표시`;
+            return t;
+          }
+          return { kind: '객체 하나', note: '', records: Object.keys(data).map((k) => ({ '키': k, '값': data[k] })) };
+        }
+        return { kind: '값 하나', note: '', records: [{ '값': data }] };
+      }
+
+      function flatten(obj, prefix, out) {
+        Object.keys(obj).forEach((k) => {
+          const v = obj[k];
+          const path = prefix ? `${prefix}.${k}` : k;
+          if (isObj(v) && Object.keys(v).length) flatten(v, path, out);
+          else out[path] = v;
+        });
+        return out;
+      }
+
+      function unionKeys(list) {
+        const seen = new Set();
+        const cols = [];
+        list.forEach((r) => Object.keys(r).forEach((k) => {
+          if (!seen.has(k)) { seen.add(k); cols.push(k); }
+        }));
+        return cols;
+      }
+
+      function prepare(t) {
+        t.flatRecords = t.records.map((r) => flatten(r, '', Object.create(null)));
+        t.flatCols = unionKeys(t.flatRecords);
+        t.topCols = unionKeys(t.records);
+        t.rowText = t.flatRecords.map((r) => t.flatCols.map((c) => displayText(own(r, c))).join('\u0001').toLowerCase());
+        return t;
+      }
+
+      // ===== 보기: 검색 + 정렬 =====
+      function sortKey(v) {
+        if (v === undefined || v === null || v === '') return null;
+        if (typeof v === 'number') return v;
+        if (v instanceof RawNum) return v.value;
+        return displayText(v);
+      }
+
+      function compareKeys(a, b) {
+        if (typeof a === 'number' && typeof b === 'number') return a - b;
+        if (typeof a === 'number') return -1;
+        if (typeof b === 'number') return 1;
+        return String(a).localeCompare(String(b), 'ko', { numeric: true });
+      }
+
+      function currentRecords() {
+        return state.mode === 'flat' ? state.table.flatRecords : state.table.records;
+      }
+
+      function currentCols() {
+        return state.mode === 'flat' ? state.table.flatCols : state.table.topCols;
+      }
+
+      function viewIndexes() {
+        const t = state.table;
+        let idx = t.records.map((_, k) => k);
+        const q = state.query.trim().toLowerCase();
+        if (q) idx = idx.filter((k) => t.rowText[k].includes(q));
+        if (state.sort) {
+          const recs = currentRecords();
+          const { col, dir } = state.sort;
+          const keys = new Map(idx.map((k) => [k, sortKey(own(recs[k], col))]));
+          idx.sort((x, y) => {
+            const a = keys.get(x);
+            const b = keys.get(y);
+            if (a === null && b === null) return x - y;
+            if (a === null) return 1;   // 빈 값은 항상 맨 뒤
+            if (b === null) return -1;
+            return compareKeys(a, b) * dir || x - y;
+          });
+        }
+        return idx;
+      }
+
+      // ===== 표 그리기 (값은 모두 textContent로만 넣음) =====
+      function el(tag, className, text) {
+        const e = document.createElement(tag);
+        if (className) e.className = className;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      }
+
+      // 검색어를 <mark>로 강조하며 글자 넣기
+      function appendText(target, text, q) {
+        if (!q) { target.append(text); return; }
+        const lower = text.toLowerCase();
+        let from = 0;
+        let at = lower.indexOf(q);
+        if (at < 0 || lower.length !== text.length) { target.append(text); return; }
+        while (at >= 0) {
+          if (at > from) target.append(text.slice(from, at));
+          target.append(el('mark', '', text.slice(at, at + q.length)));
+          from = at + q.length;
+          at = lower.indexOf(q, from);
+        }
+        if (from < text.length) target.append(text.slice(from));
+      }
+
+      function safeHttpUrl(s) {
+        if (!/^https?:\/\/\S+$/i.test(s)) return null;
+        try {
+          const u = new URL(s);
+          return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function fillString(td, s, q) {
+        if (s.length > WRAP_TEXT) td.classList.add('long');
+        let shown = s;
+        if (s.length > MAX_TEXT) {
+          shown = s.slice(0, MAX_TEXT) + '…';
+          td.title = s;
+        }
+        const href = safeHttpUrl(s);
+        if (href) {
+          const a = el('a');
+          a.href = href;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          appendText(a, shown, q);
+          td.append(a);
+        } else {
+          appendText(td, shown, q);
+        }
+      }
+
+      function makeToggle(label, build) {
+        const wrap = el('div');
+        const btn = el('button', 'btn btn-sm btn-outline-info py-0 px-2 toggle-btn', `▸ ${label}`);
+        btn.type = 'button';
+        btn.setAttribute('aria-expanded', 'false');
+        let sub = null;
+        btn.addEventListener('click', () => {
+          if (!sub) { sub = build(); wrap.append(sub); }
+          else sub.classList.toggle('d-none');
+          const open = !sub.classList.contains('d-none');
+          btn.textContent = `${open ? '▾' : '▸'} ${label}`;
+          btn.setAttribute('aria-expanded', String(open));
+        });
+        wrap.append(btn);
+        return wrap;
+      }
+
+      // 펼쳤을 때 나오는 작은 표 (접어서 보기 규칙으로 재귀)
+      function nestedTable(records) {
+        const cols = unionKeys(records);
+        const table = el('table', 'table table-sm table-bordered mb-0 mt-1 nested');
+        const hr = table.createTHead().insertRow();
+        cols.forEach((c) => hr.append(el('th', '', c)));
+        const body = table.createTBody();
+        records.slice(0, PAGE).forEach((r) => {
+          const tr = body.insertRow();
+          cols.forEach((c) => fillCell(tr.insertCell(), own(r, c), ''));
+        });
+        if (records.length > PAGE) {
+          const tr = body.insertRow();
+          const td = tr.insertCell();
+          td.colSpan = cols.length;
+          td.className = 'text-body-secondary';
+          td.textContent = `… 외 ${records.length - PAGE}개 (복사·저장에는 모두 들어갑니다)`;
+        }
+        return table;
+      }
+
+      function fillCell(td, v, q) {
+        if (v === undefined) return;
+        if (v === null) { td.append(el('span', 'text-body-tertiary fst-italic', 'null')); return; }
+        if (typeof v === 'number' || v instanceof RawNum) {
+          td.classList.add('text-end', 'font-monospace');
+          appendText(td, displayText(v), q);
+          return;
+        }
+        if (typeof v === 'boolean') { td.append(el('span', 'text-info-emphasis', String(v))); return; }
+        if (typeof v === 'string') { fillString(td, v, q); return; }
+        if (Array.isArray(v)) {
+          if (!v.length) { td.append(el('span', 'text-body-tertiary', '[]')); return; }
+          if (v.every(isPrim)) {
+            const joined = v.map(displayText).join(', ');
+            if (joined.length > WRAP_TEXT) td.classList.add('long');
+            appendText(td, joined, q);
+            return;
+          }
+          td.append(makeToggle(`[${v.length}개]`, () => nestedTable(buildTable(v, false).records)));
+          return;
+        }
+        const keys = Object.keys(v);
+        if (!keys.length) { td.append(el('span', 'text-body-tertiary', '{}')); return; }
+        td.append(makeToggle(`{${keys.length}개 항목}`, () => nestedTable(keys.map((k) => ({ '키': k, '값': v[k] })))));
+      }
+
+      function render() {
+        const t = state.table;
+        if (!t) {
+          emptyState.classList.remove('d-none');
+          emptyState.classList.add('d-flex');
+          tableArea.classList.add('d-none');
+          tableStatus.textContent = '';
+          return;
+        }
+        emptyState.classList.add('d-none');
+        emptyState.classList.remove('d-flex');
+        tableArea.classList.remove('d-none');
+
+        const cols = currentCols();
+        const recs = currentRecords();
+        if (state.sort && !cols.includes(state.sort.col)) state.sort = null;
+        const idx = viewIndexes();
+        const q = state.query.trim().toLowerCase();
+
+        // 머리
+        thead.textContent = '';
+        const hr = thead.insertRow();
+        cols.forEach((c) => {
+          const th = el('th');
+          th.scope = 'col';
+          const btn = el('button', 'btn btn-link btn-sm sort-btn');
+          btn.type = 'button';
+          btn.title = '눌러서 정렬 (오름차순 → 내림차순 → 원래 순서)';
+          let mark = '';
+          if (state.sort && state.sort.col === c) {
+            mark = state.sort.dir === 1 ? ' ▲' : ' ▼';
+            th.setAttribute('aria-sort', state.sort.dir === 1 ? 'ascending' : 'descending');
+          }
+          btn.textContent = c + mark;
+          btn.addEventListener('click', () => {
+            if (!state.sort || state.sort.col !== c) state.sort = { col: c, dir: 1 };
+            else if (state.sort.dir === 1) state.sort.dir = -1;
+            else state.sort = null;
+            render();
+          });
+          th.append(btn);
+          hr.append(th);
+        });
+
+        // 본문
+        tbody.textContent = '';
+        const frag = document.createDocumentFragment();
+        idx.slice(0, state.limit).forEach((k) => {
+          const tr = document.createElement('tr');
+          cols.forEach((c) => {
+            const td = document.createElement('td');
+            fillCell(td, own(recs[k], c), q);
+            tr.append(td);
+          });
+          frag.append(tr);
+        });
+        tbody.append(frag);
+        moreBox.classList.toggle('d-none', idx.length <= state.limit);
+
+        // 상태줄
+        const parts = [t.kind, `${t.records.length.toLocaleString()}행`, `${cols.length.toLocaleString()}열`];
+        if (t.note) parts.push(t.note);
+        if (q) parts.push(`검색 결과 ${idx.length.toLocaleString()}행`);
+        if (idx.length > state.limit) parts.push(`처음 ${state.limit.toLocaleString()}행만 표시 (복사·저장은 전체)`);
+        tableStatus.textContent = parts.join(' · ');
+      }
+
+      // ===== 변환 실행 =====
+      function setInputStatus(text, kind) {
+        inputStatus.textContent = text;
+        inputStatus.className = 'small mt-2 ' + (kind === 'ok' ? 'text-success' : kind === 'error' ? 'text-danger is-error' : kind === 'warn' ? 'text-warning' : 'text-body-secondary');
+        inputStatus.title = kind === 'error' ? '눌러서 오류 위치로 이동' : '';
+      }
+
+      function convert() {
+        const text = input.value;
+        state.errorPos = -1;
+        if (!text.trim()) {
+          state.parsed = undefined;
+          state.table = null;
+          setInputStatus('입력을 기다리는 중', '');
+          hideExportNote();
+          render();
+          return;
+        }
+
+        let src = text;
+        let offset = 0;
+        const fixes = [];
+        if (text.includes('```')) {
+          const f = unfence(text);
+          if (f) { src = f.inner; offset = f.offset; fixes.push('```json 블록만 꺼냄'); }
+        }
+
+        try {
+          const r = parseJSON(src);
+          if (r.trailingComma) fixes.push(`끝 쉼표 ${r.trailingComma}곳 무시`);
+          state.parsed = r.value;
+          state.fixes = fixes;
+          state.table = prepare(buildTable(r.value, true));
+          state.limit = PAGE;
+          let msg = `✓ 올바른 JSON · ${text.length.toLocaleString()}자`;
+          if (fixes.length) msg += ` · 고쳐서 읽음: ${fixes.join(', ')}`;
+          if (text.length > BIG_INPUT) msg += ' · 내용이 커서 느려질 수 있어요';
+          setInputStatus(msg, fixes.length || text.length > BIG_INPUT ? 'warn' : 'ok');
+          render();
+        } catch (e) {
+          if (e.pos === undefined) throw e;
+          const pos = e.pos + offset;
+          state.errorPos = pos;
+          const { line, col } = lineCol(text, pos);
+          const keep = state.table ? ' (표는 마지막으로 읽은 내용입니다)' : '';
+          setInputStatus(`✗ ${line}번째 줄 ${col}칸: ${e.message}${keep}`, 'error');
+        }
+      }
+
+      let timer = null;
+      function scheduleConvert() {
+        clearTimeout(timer);
+        timer = setTimeout(convert, input.value.length > 1000000 ? 800 : 300);
+      }
+
+      input.addEventListener('input', scheduleConvert);
+
+      // 오류 문구를 누르면 그 위치로 커서 이동
+      inputStatus.addEventListener('click', () => {
+        if (state.errorPos < 0) return;
+        input.focus();
+        input.setSelectionRange(state.errorPos, Math.min(state.errorPos + 1, input.value.length));
+      });
+
+      // ===== 입력 버튼 =====
+      const SAMPLE = [
+        { '주문번호': 240001, '날짜': '2026-12-01', '고객': { '이름': '김민지', '지역': '서울' }, '상품': ['무선 마우스', '마우스 패드'], '금액': 32000, '결제완료': true, '배송': [{ '단계': '출고', '시각': '2026-12-02 09:10' }, { '단계': '도착', '시각': '2026-12-03 14:20' }] },
+        { '주문번호': 240002, '날짜': '2026-12-01', '고객': { '이름': '이도윤', '지역': '부산' }, '상품': ['기계식 키보드'], '금액': 89000, '결제완료': true, '배송': [{ '단계': '출고', '시각': '2026-12-02 11:40' }] },
+        { '주문번호': 240003, '날짜': '2026-12-02', '고객': { '이름': '박서연', '지역': '대전' }, '상품': ['USB-C 허브', 'HDMI 케이블'], '금액': 45500, '결제완료': false, '배송': [], '메모': '부재 시 경비실' },
+        { '주문번호': 240004, '날짜': '2026-12-03', '고객': { '이름': '최하준', '지역': null }, '상품': ['노트북 거치대'], '금액': 27000, '결제완료': true, '배송': [{ '단계': '출고', '시각': '2026-12-04 08:55' }], '쿠폰': 'https://example.com/coupon/WELCOME' }
+      ];
+
+      function loadSample() {
+        input.value = JSON.stringify(SAMPLE, null, 2);
+        convert();
+      }
+      $('sampleBtn').addEventListener('click', loadSample);
+      $('sampleBtn2').addEventListener('click', loadSample);
+
+      $('clearBtn').addEventListener('click', () => {
+        input.value = '';
+        $('searchInput').value = '';
+        state.query = '';
+        state.sort = null;
+        convert();
+        input.focus();
+      });
+
+      $('formatBtn').addEventListener('click', () => {
+        convert();
+        if (state.errorPos >= 0) return; // 오류 문구가 이미 표시됨
+        if (state.parsed === undefined) return;
+        input.value = stringify(state.parsed, 2);
+        convert();
+      });
+
+      function readFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          input.value = String(reader.result || '');
+          convert();
+        };
+        reader.onerror = () => setInputStatus('✗ 파일을 읽지 못했어요.', 'error');
+        reader.readAsText(file, 'utf-8');
+      }
+
+      $('fileInput').addEventListener('change', (e) => {
+        readFile(e.target.files[0]);
+        e.target.value = '';
+      });
+      input.addEventListener('dragover', (e) => {
+        if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault();
+      });
+      input.addEventListener('drop', (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) {
+          e.preventDefault();
+          readFile(file);
+        }
+      });
+
+      // ===== 표 옵션 =====
+      document.querySelectorAll('input[name="viewMode"]').forEach((r) => {
+        r.addEventListener('change', () => {
+          state.mode = r.value;
+          state.limit = PAGE;
+          if (state.table) render();
+        });
+      });
+
+      let searchTimer = null;
+      $('searchInput').addEventListener('input', (e) => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          state.query = e.target.value;
+          state.limit = PAGE;
+          if (state.table) render();
+        }, 150);
+      });
+
+      $('moreBtn').addEventListener('click', () => {
+        state.limit += PAGE;
+        render();
+      });
+
+      // ===== 내보내기 (평평하게 기준, 지금 보이는 순서·검색 결과 그대로) =====
+      function exportData() {
+        const t = state.table;
+        const cols = t.flatCols;
+        let bigNum = false;
+        const rows = viewIndexes().map((k) => cols.map((c) => {
+          const s = exportText(own(t.flatRecords[k], c));
+          if (/^-?\d{16,}$/.test(s)) bigNum = true;
+          return s;
+        }));
+        return { cols, rows, bigNum };
+      }
+
+      const tsvCell = (s) => (/[\t\r\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+      const csvCell = (s) => (/[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+      const mdCell = (s) => s.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
+      const escHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+      function toTsv(d) {
+        return [d.cols].concat(d.rows).map((r) => r.map(tsvCell).join('\t')).join('\n');
+      }
+
+      function toMarkdown(d) {
+        const lines = [
+          '| ' + d.cols.map(mdCell).join(' | ') + ' |',
+          '| ' + d.cols.map(() => '---').join(' | ') + ' |'
+        ];
+        d.rows.forEach((r) => lines.push('| ' + r.map(mdCell).join(' | ') + ' |'));
+        return lines.join('\n');
+      }
+
+      function toHtml(d) {
+        const head = '<tr>' + d.cols.map((c) => `<th>${escHtml(c)}</th>`).join('') + '</tr>';
+        const body = d.rows.map((r) => '<tr>' + r.map((c) => `<td>${escHtml(c).replace(/\r?\n/g, '<br>')}</td>`).join('') + '</tr>').join('\n');
+        return `<table>\n<thead>\n${head}\n</thead>\n<tbody>\n${body}\n</tbody>\n</table>`;
+      }
+
+      function toCsv(d) {
+        return '﻿' + [d.cols].concat(d.rows).map((r) => r.map(csvCell).join(',')).join('\r\n');
+      }
+
+      // 일반 글자 복사 (qr.html과 같은 방식: 안 되면 임시 입력칸으로)
+      async function copyPlain(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (e) {}
+        }
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'absolute';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        ta.remove();
+        return ok;
+      }
+
+      // 서식 있는 표 복사 (블로그 편집기에 붙이면 표로 들어감)
+      async function copyRich(html, plain) {
+        if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem && window.isSecureContext) {
+          try {
+            await navigator.clipboard.write([new ClipboardItem({
+              'text/html': new Blob([html], { type: 'text/html' }),
+              'text/plain': new Blob([plain], { type: 'text/plain' })
+            })]);
+            return true;
+          } catch (e) {}
+        }
+        // 인앱 브라우저 대비: 화면 밖 영역에 표를 그려 선택 후 복사 (html은 위에서 이스케이프한 우리 문자열)
+        const box = document.createElement('div');
+        box.contentEditable = 'true';
+        box.style.position = 'absolute';
+        box.style.left = '-9999px';
+        box.innerHTML = html;
+        document.body.appendChild(box);
+        const range = document.createRange();
+        range.selectNodeContents(box);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        sel.removeAllRanges();
+        box.remove();
+        return ok || copyPlain(plain);
+      }
+
+      function hideExportNote() {
+        exportNote.className = 'small mb-2 d-none';
+        exportNote.textContent = '';
+      }
+
+      function showExportNote(msg, bigNum, ok) {
+        let text = msg;
+        if (bigNum) text += ' · ⚠️ 16자리 이상 숫자가 있어요. 엑셀은 15자리를 넘는 숫자의 끝자리를 0으로 바꾸니, 엑셀에서는 그 열을 텍스트 형식으로 가져오세요.';
+        exportNote.className = 'small mb-2 ' + (!ok ? 'text-danger' : bigNum ? 'text-warning' : 'text-success');
+        exportNote.textContent = text;
+      }
+
+      function needTable() {
+        if (state.table) return true;
+        showExportNote('먼저 JSON을 넣어 주세요.', false, false);
+        return false;
+      }
+
+      const COPY_NAMES = { tsv: '엑셀·구글 시트용(TSV)', md: 'Markdown 표', html: '블로그용 HTML 표' };
+
+      document.querySelectorAll('[data-copy]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          if (!needTable()) return;
+          const kind = btn.dataset.copy;
+          const d = exportData();
+          let ok;
+          if (kind === 'tsv') ok = await copyPlain(toTsv(d));
+          else if (kind === 'md') ok = await copyPlain(toMarkdown(d));
+          else { const html = toHtml(d); ok = await copyRich(html, html); }
+          showExportNote(ok ? `${COPY_NAMES[kind]}로 복사했어요 (${d.rows.length.toLocaleString()}행)` : '복사하지 못했어요. 브라우저가 클립보드를 막았을 수 있어요.', d.bigNum, ok);
+          const original = '복사';
+          copyBtn.textContent = ok ? '복사됨 ✓' : '복사 실패';
+          setTimeout(() => { copyBtn.textContent = original; }, 1600);
+        });
+      });
+
+      $('csvBtn').addEventListener('click', () => {
+        if (!needTable()) return;
+        const d = exportData();
+        const blob = new Blob([toCsv(d)], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'json-table.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showExportNote(`json-table.csv로 저장했어요 (${d.rows.length.toLocaleString()}행, 엑셀에서 한글이 깨지지 않게 저장)`, d.bigNum, true);
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
