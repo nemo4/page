@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>NEMO | QR 2인 채팅</title>
+  <meta name="description" content="QR 코드 하나로 두 기기를 바로 연결해 1:1로 채팅합니다. 가입이 필요 없고, 메시지는 서버에 저장되지 않습니다.">
+
+  <!-- PWA 매니페스트 및 아이콘 설정 -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo_192.png">
+  <meta name="theme-color" content="#212529">
+
+  <!-- Bootstrap 5.3 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- QR 만들기 / QR 읽기 / 두 기기 연결(WebRTC) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+
+  <style>
+    .room-code {
+      font-family: var(--bs-font-monospace);
+      font-size: 2rem;
+      letter-spacing: .35em;
+      font-weight: 700;
+    }
+    .qr-img {
+      width: 240px;
+      max-width: 100%;
+      aspect-ratio: 1;
+      image-rendering: pixelated;
+      border-radius: .5rem;
+      background: #fff;
+    }
+    .code-input {
+      font-family: var(--bs-font-monospace);
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      text-align: center;
+      font-size: 1.25rem;
+    }
+    .scan-box { position: relative; max-width: 360px; margin: 0 auto; }
+    .scan-box video { width: 100%; border-radius: .5rem; background: #000; display: block; }
+    .scan-box .scan-frame {
+      position: absolute; inset: 15%;
+      border: 3px solid rgba(255, 255, 255, .8);
+      border-radius: .75rem;
+      pointer-events: none;
+    }
+
+    /* 채팅 */
+    .chat-card { height: min(72vh, 720px); min-height: 420px; }
+    .msg-list { overflow-y: auto; overscroll-behavior: contain; }
+    .msg { max-width: 78%; }
+    .msg .bubble {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      padding: .5rem .75rem;
+      border-radius: 1rem;
+      line-height: 1.45;
+    }
+    .msg.me { margin-left: auto; text-align: right; }
+    .msg.me .bubble { background: var(--bs-primary); color: #fff; border-bottom-right-radius: .25rem; text-align: left; }
+    .msg.them .bubble { background: var(--bs-gray-700); color: #fff; border-bottom-left-radius: .25rem; }
+    .msg .meta { font-size: .7rem; color: var(--bs-tertiary-color); margin-top: .15rem; }
+    .msg-sys { text-align: center; font-size: .78rem; color: var(--bs-secondary-color); }
+    .status-dot { width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; background: var(--bs-secondary); }
+    .status-dot.on { background: var(--bs-success); box-shadow: 0 0 0 3px rgba(25, 135, 84, .25); }
+    .status-dot.wait { background: var(--bs-warning); }
+    .chat-input { resize: none; max-height: 8rem; }
+  </style>
+</head>
+<body class="d-flex flex-column min-vh-100 bg-dark">
+
+  <!-- 공통 헤더: 메뉴·로고·도구 목록(TOOLS)은 layout.js에서만 수정 (defer 금지) -->
+  <nemo-header></nemo-header>
+  <script src="layout.js"></script>
+
+  <main class="container flex-grow-1 py-5" style="max-width: 760px;">
+    <section class="text-center mb-4" id="hero">
+      <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">QR CHAT</span></div>
+      <h1 class="display-6 fw-bold mb-2">QR 2인 채팅</h1>
+      <p class="text-body-secondary mx-auto mb-0" style="max-width: 520px;">
+        한 사람이 방을 만들고 다른 사람이 QR을 찍으면 두 기기가 바로 연결됩니다. 가입이 필요 없고 메시지는 어디에도 저장되지 않습니다.
+      </p>
+    </section>
+
+    <div id="alertBox" class="alert alert-warning small d-none" role="alert"></div>
+
+    <!-- ① 시작: 방 만들기 / 참여하기 -->
+    <section id="startView" class="row g-3">
+      <div class="col-md-6">
+        <div class="card bg-body-secondary border-primary-subtle shadow-lg h-100">
+          <div class="card-body p-4 d-flex flex-column">
+            <h2 class="h6 fw-bold mb-2">방 만들기</h2>
+            <p class="small text-body-secondary flex-grow-1">QR 코드와 6자리 코드가 나옵니다. 상대에게 보여 주거나 링크를 보내 주세요.</p>
+            <button type="button" class="btn btn-primary btn-lg w-100" id="createBtn">새 대화방 만들기</button>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card bg-body-secondary shadow-sm h-100">
+          <div class="card-body p-4 d-flex flex-column">
+            <h2 class="h6 fw-bold mb-2">참여하기</h2>
+            <p class="small text-body-secondary">휴대폰 기본 카메라로 상대 화면의 QR을 찍어도 바로 들어옵니다.</p>
+            <button type="button" class="btn btn-outline-light w-100 mb-3" id="scanBtn">📷 이 화면에서 QR 찍기</button>
+            <form id="joinForm" class="d-flex gap-2 mt-auto" autocomplete="off">
+              <label for="codeInput" class="visually-hidden">방 코드 6자리</label>
+              <input type="text" id="codeInput" class="form-control code-input" maxlength="6" placeholder="코드 6자리" inputmode="text" autocapitalize="characters" spellcheck="false">
+              <button type="submit" class="btn btn-outline-primary text-nowrap" id="joinBtn">참여</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <!-- 카메라로 QR 찍기 -->
+      <div class="col-12 d-none" id="scanArea">
+        <div class="card bg-body-secondary shadow-sm">
+          <div class="card-body p-4 text-center">
+            <div class="scan-box mb-3">
+              <video id="scanVideo" playsinline muted></video>
+              <div class="scan-frame" aria-hidden="true"></div>
+            </div>
+            <div class="small text-body-secondary mb-2" id="scanStatus" aria-live="polite">상대 화면의 QR을 네모 안에 맞춰 주세요.</div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="scanCancelBtn">카메라 닫기</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② 방장: 상대를 기다리는 화면 -->
+    <section id="waitView" class="d-none">
+      <div class="card bg-body-secondary border-primary-subtle shadow-lg">
+        <div class="card-body p-4 text-center">
+          <div class="d-flex justify-content-center align-items-center gap-2 small mb-3" aria-live="polite">
+            <span class="status-dot wait" id="waitDot"></span><span id="waitStatus">방을 여는 중…</span>
+          </div>
+          <img id="qrImage" class="qr-img mb-3 d-none" alt="대화방 참여 QR 코드">
+          <div class="small text-body-secondary mb-1">또는 이 코드를 상대 화면에 입력</div>
+          <div class="room-code mb-3" id="roomCode">------</div>
+          <div class="input-group input-group-sm mx-auto mb-2" style="max-width: 420px;">
+            <input type="text" class="form-control" id="roomLink" readonly aria-label="참여 링크">
+            <button type="button" class="btn btn-outline-light" id="copyLinkBtn">링크 복사</button>
+            <button type="button" class="btn btn-outline-light d-none" id="shareBtn">공유</button>
+          </div>
+          <p class="small text-body-tertiary mb-3">이 화면을 닫으면 방도 사라집니다. 상대가 들어오면 자동으로 채팅이 열려요.</p>
+          <button type="button" class="btn btn-sm btn-outline-danger" id="cancelWaitBtn">방 닫기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ③ 채팅 -->
+    <section id="chatView" class="d-none">
+      <div class="card bg-body-secondary shadow-lg chat-card d-flex flex-column">
+        <div class="card-header d-flex align-items-center gap-2 py-2">
+          <span class="status-dot" id="chatDot"></span>
+          <span class="small fw-semibold me-auto" id="chatStatus" aria-live="polite">연결 중…</span>
+          <button type="button" class="btn btn-sm btn-outline-light d-none" id="showQrBtn">QR 보기</button>
+          <button type="button" class="btn btn-sm btn-outline-light d-none" id="retryBtn">다시 연결</button>
+          <button type="button" class="btn btn-sm btn-outline-danger" id="leaveBtn">나가기</button>
+        </div>
+        <div class="msg-list flex-grow-1 p-3 d-flex flex-column gap-2" id="msgList" aria-live="polite"></div>
+        <form class="card-footer d-flex gap-2 align-items-end py-2" id="sendForm" autocomplete="off">
+          <label for="msgInput" class="visually-hidden">메시지</label>
+          <textarea id="msgInput" class="form-control chat-input" rows="1" maxlength="2000" placeholder="메시지 입력" title="Enter 보내기, Shift+Enter 줄바꿈" disabled></textarea>
+          <button type="submit" class="btn btn-primary text-nowrap" id="sendBtn" disabled>보내기</button>
+        </form>
+      </div>
+      <p class="small text-body-tertiary text-center mt-2 mb-0">메시지는 두 기기 사이에서 암호화되어 오가며 저장되지 않습니다. 창을 닫거나 새로고침하면 대화 내용이 사라져요.</p>
+    </section>
+  </main>
+
+  <!-- 공통 푸터: layout.js에서만 수정 -->
+  <nemo-footer></nemo-footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch((err) => {
+          console.error('SW Error:', err);
+        });
+      }
+
+      // ── 설정 ─────────────────────────────────────────────
+      // 방 코드: 헷갈리는 글자(0/O, 1/I/L) 뺀 6자리. PeerJS 공용 서버에서 다른 서비스와 겹치지 않게 앞에 고유 접두어를 붙임
+      const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+      const CODE_LEN = 6;
+      const ID_PREFIX = 'nemo-chat-v1-';
+      const PING_MS = 4000;       // 살아 있는지 신호 간격
+      const LOST_MS = 15000;      // 이 시간 동안 아무 신호가 없으면 끊긴 것으로 봄
+      const CONNECT_TIMEOUT = 20000;
+      const MAX_LEN = 2000;
+
+      const $ = (id) => document.getElementById(id);
+      const views = { start: $('startView'), wait: $('waitView'), chat: $('chatView') };
+      const msgList = $('msgList');
+      const msgInput = $('msgInput');
+
+      const state = {
+        role: null,        // 'host' | 'guest'
+        code: '',
+        peer: null,
+        conn: null,
+        connected: false,
+        lastSeen: 0,
+        pingTimer: null,
+        connectTimer: null,
+        unread: 0,
+        everConnected: false
+      };
+      const baseTitle = document.title;
+
+      // ── 화면 전환·안내 ─────────────────────────────────────
+      function show(name) {
+        Object.keys(views).forEach((k) => views[k].classList.toggle('d-none', k !== name));
+        // 채팅 중에는 휴대폰 화면을 넓게 쓰도록 상단 소개 문구를 숨김
+        $('hero').classList.toggle('d-none', name === 'chat');
+      }
+      function alertMsg(text) {
+        const box = $('alertBox');
+        box.textContent = text || '';
+        box.classList.toggle('d-none', !text);
+      }
+      function setChatStatus(text, kind) {
+        $('chatStatus').textContent = text;
+        $('chatDot').className = 'status-dot' + (kind ? ' ' + kind : '');
+      }
+
+      function libsReady() {
+        if (typeof window.Peer !== 'function') {
+          alertMsg('연결 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.');
+          return false;
+        }
+        if (!window.RTCPeerConnection) {
+          alertMsg('이 브라우저는 기기 간 직접 연결(WebRTC)을 지원하지 않아요. 크롬·사파리·삼성 인터넷으로 열어 주세요.');
+          return false;
+        }
+        return true;
+      }
+
+      function randomCode() {
+        const buf = new Uint32Array(CODE_LEN);
+        crypto.getRandomValues(buf);
+        let s = '';
+        for (let i = 0; i < CODE_LEN; i++) s += CODE_CHARS[buf[i] % CODE_CHARS.length];
+        return s;
+      }
+      function normalizeCode(text) {
+        const c = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (c.length !== CODE_LEN) return '';
+        for (const ch of c) if (CODE_CHARS.indexOf(ch) < 0) return '';
+        return c;
+      }
+      // QR·링크에서 방 코드 꺼내기: 주소의 #join=CODE 또는 코드만 있는 문자열
+      function codeFromText(text) {
+        const m = String(text || '').match(/[#&?]join=([A-Za-z0-9]{6})/);
+        if (m) return normalizeCode(m[1]);
+        return normalizeCode(String(text || '').trim());
+      }
+      function joinLink(code) {
+        return location.origin + location.pathname + '#join=' + code;
+      }
+
+      // ── QR 그리기 (link.html과 같은 방식) ─────────────────────
+      function makeQrDataUrl(text) {
+        if (typeof window.qrcode !== 'function') return null;
+        try {
+          const qr = window.qrcode(0, 'M');
+          qr.addData(text, 'Byte');
+          qr.make();
+          const count = qr.getModuleCount();
+          const quiet = 4;
+          const cell = Math.max(4, Math.ceil(400 / (count + quiet * 2)));
+          const size = (count + quiet * 2) * cell;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, size, size);
+          ctx.fillStyle = '#000000';
+          for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+              if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+            }
+          }
+          return canvas.toDataURL('image/png');
+        } catch (err) {
+          console.error('QR 생성 실패:', err);
+          return null;
+        }
+      }
+
+      // ── 메시지 목록 ───────────────────────────────────────
+      function timeText(ts) {
+        const d = new Date(ts);
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+      function scrollDown() {
+        msgList.scrollTop = msgList.scrollHeight;
+      }
+      function addSystem(text) {
+        const div = document.createElement('div');
+        div.className = 'msg-sys';
+        div.textContent = text;
+        msgList.appendChild(div);
+        scrollDown();
+      }
+      // 메시지 내용은 textContent로만 넣음 (상대가 보낸 HTML이 실행되지 않게)
+      function addMessage(who, text, ts, id) {
+        const wrap = document.createElement('div');
+        wrap.className = 'msg ' + who;
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble d-inline-block';
+        bubble.textContent = text;
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = timeText(ts) + (who === 'me' ? ' · 보내는 중' : '');
+        if (id) meta.dataset.id = id;
+        wrap.appendChild(bubble);
+        wrap.appendChild(meta);
+        msgList.appendChild(wrap);
+        scrollDown();
+        return meta;
+      }
+      function markDelivered(id) {
+        const meta = msgList.querySelector('.msg.me .meta[data-id="' + CSS.escape(id) + '"]');
+        if (meta) meta.textContent = meta.textContent.replace(' · 보내는 중', ' · ✓ 전달됨');
+      }
+
+      function setInputEnabled(on) {
+        msgInput.disabled = !on;
+        $('sendBtn').disabled = !on;
+        if (on) msgInput.focus({ preventScroll: true });
+      }
+
+      // ── 연결 공통 ─────────────────────────────────────────
+      function send(obj) {
+        if (state.conn && state.conn.open) {
+          try { state.conn.send(obj); return true; } catch (e) { console.error(e); }
+        }
+        return false;
+      }
+
+      function startHeartbeat() {
+        stopHeartbeat();
+        state.lastSeen = Date.now();
+        state.pingTimer = setInterval(() => {
+          send({ t: 'ping' });
+          if (state.connected && Date.now() - state.lastSeen > LOST_MS) onLost('신호가 없어 연결이 끊겼어요.');
+        }, PING_MS);
+      }
+      function stopHeartbeat() {
+        if (state.pingTimer) clearInterval(state.pingTimer);
+        state.pingTimer = null;
+      }
+
+      function attach(conn) {
+        state.conn = conn;
+        conn.on('open', () => {
+          if (state.conn !== conn) return;
+          clearTimeout(state.connectTimer);
+          state.connected = true;
+          state.everConnected = true;
+          show('chat');
+          alertMsg('');
+          setChatStatus('상대와 연결됨', 'on');
+          $('showQrBtn').classList.add('d-none');
+          $('retryBtn').classList.add('d-none');
+          addSystem(state.role === 'host' ? '상대가 들어왔어요.' : '대화방에 들어왔어요.');
+          setInputEnabled(true);
+          startHeartbeat();
+          send({ t: 'hello' });
+        });
+        conn.on('data', (d) => {
+          if (state.conn !== conn) return;
+          state.lastSeen = Date.now();
+          handleData(d);
+        });
+        conn.on('close', () => { if (state.conn === conn) onLost('상대가 나갔거나 연결이 끊겼어요.'); });
+        conn.on('error', (err) => { console.error('conn error', err); });
+      }
+
+      function handleData(d) {
+        if (!d || typeof d !== 'object') return;
+        switch (d.t) {
+          case 'msg': {
+            const text = String(d.text || '').slice(0, MAX_LEN);
+            if (!text) return;
+            addMessage('them', text, Date.now());
+            send({ t: 'ack', id: String(d.id || '') });
+            if (document.hidden) {
+              state.unread++;
+              document.title = '(' + state.unread + ') 새 메시지 · ' + baseTitle;
+            }
+            break;
+          }
+          case 'ack':
+            markDelivered(String(d.id || ''));
+            break;
+          case 'bye':
+            onLost('상대가 대화방을 나갔어요.');
+            break;
+          case 'full':
+            // 방장 쪽에 이미 다른 사람이 연결되어 있음
+            state.conn = null;
+            cleanupPeer();
+            show('start');
+            alertMsg('이미 두 사람이 대화 중인 방이에요. 방을 만든 사람에게 새 방을 만들어 달라고 해 주세요.');
+            break;
+          default:
+            // ping, hello: lastSeen만 갱신
+        }
+      }
+
+      function onLost(reason) {
+        if (!state.connected) return;
+        state.connected = false;
+        stopHeartbeat();
+        const old = state.conn;
+        state.conn = null;
+        if (old) { try { old.close(); } catch (e) { /* 이미 닫힘 */ } }
+        setInputEnabled(false);
+        addSystem(reason);
+        if (state.role === 'host') {
+          // 방은 그대로 열려 있어서 같은 QR·코드로 다시 들어올 수 있음
+          setChatStatus('상대를 다시 기다리는 중', 'wait');
+          $('showQrBtn').classList.remove('d-none');
+        } else {
+          setChatStatus('연결 끊김', '');
+          $('retryBtn').classList.remove('d-none');
+        }
+      }
+
+      function cleanupPeer() {
+        stopHeartbeat();
+        clearTimeout(state.connectTimer);
+        if (state.conn) { try { state.conn.close(); } catch (e) { /* 무시 */ } }
+        if (state.peer) { try { state.peer.destroy(); } catch (e) { /* 무시 */ } }
+        state.peer = null;
+        state.conn = null;
+        state.connected = false;
+      }
+
+      function peerErrorText(err) {
+        switch (err && err.type) {
+          case 'peer-unavailable': return '방을 찾지 못했어요. 코드가 맞는지, 방을 만든 화면이 열려 있는지 확인해 주세요.';
+          case 'network':
+          case 'server-error':
+          case 'socket-error':
+          case 'socket-closed': return '연결 서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+          case 'browser-incompatible': return '이 브라우저는 기기 간 직접 연결을 지원하지 않아요. 다른 브라우저로 열어 주세요.';
+          case 'webrtc': return '두 기기를 직접 연결하지 못했어요. 같은 와이파이에서 다시 시도해 보세요.';
+          default: return '연결 중 문제가 생겼어요. 다시 시도해 주세요.';
+        }
+      }
+
+      // 중개 서버와 잠깐 끊겨도(화면 꺼짐 등) 방 코드를 유지하도록 다시 붙음
+      function keepAlive(peer) {
+        peer.on('disconnected', () => {
+          if (state.peer === peer && !peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch (e) { /* 무시 */ } }, 1000);
+        });
+      }
+
+      // ── 방장 ─────────────────────────────────────────────
+      function createRoom(tries) {
+        if (!libsReady()) return;
+        tries = tries || 0;
+        cleanupPeer();
+        alertMsg('');
+        state.role = 'host';
+        state.code = randomCode();
+        show('wait');
+        $('waitStatus').textContent = '방을 여는 중…';
+        $('waitDot').className = 'status-dot wait';
+        $('roomCode').textContent = '------';
+        $('qrImage').classList.add('d-none');
+
+        const peer = new window.Peer(ID_PREFIX + state.code, { debug: 0 });
+        state.peer = peer;
+        keepAlive(peer);
+        peer.on('open', () => {
+          if (state.peer !== peer) return;
+          const link = joinLink(state.code);
+          $('roomCode').textContent = state.code;
+          $('roomLink').value = link;
+          const url = makeQrDataUrl(link);
+          if (url) { $('qrImage').src = url; $('qrImage').classList.remove('d-none'); }
+          $('waitStatus').textContent = '상대를 기다리는 중';
+        });
+        peer.on('connection', (conn) => {
+          if (state.peer !== peer) return;
+          if (state.conn && state.connected) {
+            // 두 사람이 이미 대화 중이면 세 번째 사람은 정중히 돌려보냄
+            conn.on('open', () => { try { conn.send({ t: 'full' }); } catch (e) { /* 무시 */ } setTimeout(() => conn.close(), 500); });
+            return;
+          }
+          attach(conn);
+        });
+        peer.on('error', (err) => {
+          if (state.peer !== peer) return;
+          if (err.type === 'unavailable-id' && tries < 3) { createRoom(tries + 1); return; }
+          if (err.type === 'peer-unavailable') return;
+          console.error('peer error', err);
+          cleanupPeer();
+          show('start');
+          alertMsg(peerErrorText(err));
+        });
+      }
+
+      // ── 참여자 ───────────────────────────────────────────
+      function joinRoom(code) {
+        if (!libsReady()) return;
+        code = normalizeCode(code);
+        if (!code) { alertMsg('코드 6자리를 확인해 주세요. (영문·숫자)'); return; }
+        cleanupPeer();
+        stopScan();
+        alertMsg('');
+        state.role = 'guest';
+        state.code = code;
+        show('chat');
+        setChatStatus('방 ' + code + '에 연결하는 중…', 'wait');
+        $('retryBtn').classList.add('d-none');
+        $('showQrBtn').classList.add('d-none');
+        setInputEnabled(false);
+
+        const peer = new window.Peer({ debug: 0 });
+        state.peer = peer;
+        keepAlive(peer);
+        peer.on('open', () => {
+          if (state.peer !== peer) return;
+          const conn = peer.connect(ID_PREFIX + code, { reliable: true });
+          attach(conn);
+        });
+        peer.on('error', (err) => {
+          if (state.peer !== peer) return;
+          console.error('peer error', err);
+          failJoin(peerErrorText(err));
+        });
+        state.connectTimer = setTimeout(() => {
+          if (state.peer === peer && !state.connected) failJoin('연결이 오래 걸려요. 방을 만든 화면이 열려 있는지 확인하고 다시 연결해 주세요.');
+        }, CONNECT_TIMEOUT);
+      }
+
+      function failJoin(text) {
+        clearTimeout(state.connectTimer);
+        if (state.connected) return;
+        setChatStatus('연결 실패', '');
+        addSystem(text);
+        $('retryBtn').classList.remove('d-none');
+      }
+
+      // ── 나가기 ───────────────────────────────────────────
+      function leave() {
+        send({ t: 'bye' });
+        setTimeout(() => {
+          cleanupPeer();
+          state.role = null;
+          state.everConnected = false;
+          msgList.textContent = '';
+          setInputEnabled(false);
+          if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+          show('start');
+        }, 150);
+      }
+
+      // ── 카메라로 QR 찍기 ───────────────────────────────────
+      let scanStream = null;
+      let scanRaf = 0;
+      const scanCanvas = document.createElement('canvas');
+      const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+
+      async function startScan() {
+        alertMsg('');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          alertMsg('이 브라우저에서는 카메라를 쓸 수 없어요. 휴대폰 기본 카메라로 QR을 찍거나 코드를 입력해 주세요.');
+          return;
+        }
+        if (typeof window.jsQR !== 'function') {
+          alertMsg('QR 읽기 기능을 불러오지 못했어요. 코드를 직접 입력해 주세요.');
+          return;
+        }
+        try {
+          scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        } catch (err) {
+          alertMsg('카메라를 열지 못했어요. 카메라 권한을 허용했는지 확인하거나 코드를 직접 입력해 주세요.');
+          return;
+        }
+        const video = $('scanVideo');
+        video.srcObject = scanStream;
+        await video.play().catch(() => {});
+        $('scanArea').classList.remove('d-none');
+        $('scanStatus').textContent = '상대 화면의 QR을 네모 안에 맞춰 주세요.';
+        $('scanArea').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const tick = () => {
+          if (!scanStream) return;
+          if (video.readyState >= 2 && video.videoWidth) {
+            const w = Math.min(640, video.videoWidth);
+            const h = Math.round(video.videoHeight * (w / video.videoWidth));
+            scanCanvas.width = w;
+            scanCanvas.height = h;
+            scanCtx.drawImage(video, 0, 0, w, h);
+            const img = scanCtx.getImageData(0, 0, w, h);
+            const hit = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
+            if (hit && hit.data) {
+              const code = codeFromText(hit.data);
+              if (code) { joinRoom(code); return; }
+              $('scanStatus').textContent = '이 도구의 대화방 QR이 아니에요.';
+            }
+          }
+          scanRaf = requestAnimationFrame(tick);
+        };
+        scanRaf = requestAnimationFrame(tick);
+      }
+      function stopScan() {
+        cancelAnimationFrame(scanRaf);
+        if (scanStream) scanStream.getTracks().forEach((t) => t.stop());
+        scanStream = null;
+        $('scanVideo').srcObject = null;
+        $('scanArea').classList.add('d-none');
+      }
+
+      // ── 이벤트 ───────────────────────────────────────────
+      $('createBtn').addEventListener('click', () => { stopScan(); createRoom(0); });
+      $('scanBtn').addEventListener('click', startScan);
+      $('scanCancelBtn').addEventListener('click', stopScan);
+      $('joinForm').addEventListener('submit', (e) => { e.preventDefault(); joinRoom($('codeInput').value); });
+      $('codeInput').addEventListener('input', (e) => {
+        e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LEN);
+      });
+
+      $('cancelWaitBtn').addEventListener('click', () => { cleanupPeer(); state.role = null; show('start'); });
+      $('copyLinkBtn').addEventListener('click', async () => {
+        const btn = $('copyLinkBtn');
+        try {
+          await navigator.clipboard.writeText($('roomLink').value);
+        } catch (e) {
+          $('roomLink').select();
+          document.execCommand('copy');
+        }
+        btn.textContent = '복사됨 ✓';
+        setTimeout(() => { btn.textContent = '링크 복사'; }, 1500);
+      });
+      if (navigator.share) {
+        $('shareBtn').classList.remove('d-none');
+        $('shareBtn').addEventListener('click', () => {
+          navigator.share({ title: 'QR 2인 채팅', text: '대화방 코드 ' + state.code, url: $('roomLink').value }).catch(() => {});
+        });
+      }
+
+      $('showQrBtn').addEventListener('click', () => {
+        // 채팅 기록은 그대로 두고 QR 화면만 다시 보여 줌 (상대가 들어오면 채팅으로 돌아옴)
+        show('wait');
+        $('waitStatus').textContent = '상대를 다시 기다리는 중';
+      });
+      $('retryBtn').addEventListener('click', () => joinRoom(state.code));
+      $('leaveBtn').addEventListener('click', () => {
+        if (state.everConnected && !confirm('대화방을 나갈까요? 대화 내용은 사라집니다.')) return;
+        leave();
+      });
+
+      $('sendForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = msgInput.value.replace(/\s+$/, '');
+        if (!text.trim() || !state.connected) return;
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        if (!send({ t: 'msg', id: id, text: text.slice(0, MAX_LEN) })) {
+          addSystem('보내지 못했어요. 연결을 확인해 주세요.');
+          return;
+        }
+        addMessage('me', text.slice(0, MAX_LEN), Date.now(), id);
+        msgInput.value = '';
+        autoGrow();
+        msgInput.focus();
+      });
+      // Enter 보내기, Shift+Enter 줄바꿈 (한글 조합 중 Enter는 무시)
+      msgInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault();
+          $('sendForm').requestSubmit();
+        }
+      });
+      function autoGrow() {
+        msgInput.style.height = 'auto';
+        msgInput.style.height = Math.min(msgInput.scrollHeight + 2, 128) + 'px';
+      }
+      msgInput.addEventListener('input', autoGrow);
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) { state.unread = 0; document.title = baseTitle; }
+      });
+      // 창을 닫을 때 상대에게 알림 (안 가더라도 신호가 끊겨 15초 뒤 끊김으로 표시됨)
+      window.addEventListener('pagehide', () => { send({ t: 'bye' }); });
+
+      // 링크(QR)로 들어온 경우 바로 참여: chat.html#join=CODE
+      window.addEventListener('load', () => {
+        const code = codeFromText(location.hash);
+        if (code) joinRoom(code);
+      });
+      // 이미 열린 탭에서 참여 링크를 다시 열면(주소의 # 부분만 바뀜) load가 안 일어나므로 따로 처리
+      window.addEventListener('hashchange', () => {
+        const code = codeFromText(location.hash);
+        if (code && !(state.role === 'guest' && state.code === code && state.connected)) joinRoom(code);
+      });
+    })();
+  </script>
+</body>
+</html>

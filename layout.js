@@ -47,6 +47,11 @@
       desc: 'JSON을 붙여 넣으면 표로 보여 주고, 엑셀·노션·블로그용으로 복사합니다.'
     },
     {
+      id: 'qr-chat', page: 'chat.html', href: './chat.html', icon: '💬',
+      name: 'QR 채팅', category: '소통', nav: true,
+      desc: 'QR을 찍으면 두 기기가 바로 연결되는 1:1 채팅입니다. 가입·저장 없음.'
+    },
+    {
       // 별도 저장소(nemo4/kids-game) GitHub Pages, 게임 쪽에 허브 복귀 버튼이 있어 같은 탭으로 엶
       id: 'kids-game', href: 'https://nemo4.github.io/kids-game/', icon: '🎮',
       name: '키즈 게임', category: '놀이', nav: true, external: true,
@@ -130,7 +135,7 @@
     // 메인에서는 같은 문서 안 앵커로 이동(새로고침 방지), 다른 페이지에서는 메인으로 이동
     const href = isIndex && item.indexHref ? item.indexHref : item.href;
     const attrs = [
-      'class="nav-link' + (active ? ' active' : '') + '"',
+      'class="nav-link text-nowrap' + (active ? ' active' : '') + '"',
       'href="' + href + '"'
     ];
     if (active) attrs.push('aria-current="page"');
@@ -143,8 +148,8 @@
   const HEADER_HTML =
     LOGO_SYMBOL +
     '<header class="sticky-top border-bottom bg-body-tertiary">' +
-      '<nav class="navbar navbar-expand-md py-2">' +
-        '<div class="container" style="max-width: 920px;">' +
+      '<nav class="navbar navbar-expand-lg py-2">' +
+        '<div class="container" style="max-width: 1060px;">' +
           '<a href="./" class="navbar-brand d-flex align-items-center gap-2">' +
             '<svg width="32" height="32" class="rounded border" aria-hidden="true"><use href="#nemo-logo" /></svg>' +
             '<span class="lh-1">' +
@@ -152,13 +157,13 @@
               '<small class="text-body-secondary fs-6" style="--bs-text-opacity: .75; font-size: .7rem !important;">UTILITY HUB</small>' +
             '</span>' +
           '</a>' +
-          '<div class="d-flex align-items-center gap-2 order-md-3">' +
+          '<div class="d-flex align-items-center gap-2 order-lg-3">' +
             '<button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="메뉴 열기">' +
               '<span class="navbar-toggler-icon"></span>' +
             '</button>' +
           '</div>' +
-          '<div class="collapse navbar-collapse order-md-2" id="mainNav">' +
-            '<ul class="navbar-nav ms-md-4 gap-md-1">' + NAV_ITEMS.map(renderItem).join('') + '</ul>' +
+          '<div class="collapse navbar-collapse order-lg-2" id="mainNav">' +
+            '<ul class="navbar-nav ms-lg-4 gap-lg-1">' + NAV_ITEMS.map(renderItem).join('') + '</ul>' +
           '</div>' +
         '</div>' +
       '</nav>' +
@@ -191,7 +196,7 @@
 
   const FOOTER_HTML =
     '<footer class="border-top bg-body-tertiary pt-4 pb-3 text-body-secondary small">' +
-      '<div class="container" style="max-width: 920px;">' +
+      '<div class="container" style="max-width: 1060px;">' +
         '<div class="row g-4 mb-3">' +
           // 소개
           '<div class="col-12 col-md-5">' +

@@ -54,6 +54,7 @@
         <li><strong class="text-body">입력한 URL</strong>: 탈출 링크는 브라우저에서 만들어집니다. 단, 만들어진 링크 안에 원본 주소가 들어 있으므로 링크를 받은 사람은 원본 주소를 볼 수 있습니다.</li>
         <li><strong class="text-body">QR 코드</strong>: 다른 기기에서 열기용 QR은 브라우저 안에서 그려지며, 입력한 주소를 QR 생성 서비스 등 외부로 보내지 않습니다.</li>
         <li><strong class="text-body">QR 읽기</strong>: 올리거나 붙여넣은 QR 이미지는 브라우저 안에서 해석하며, 이미지와 읽은 내용을 외부로 보내지 않습니다. [열기]를 누를 때만 해당 주소로 이동합니다.</li>
+        <li><strong class="text-body">QR 채팅</strong>: 메시지는 두 기기 사이의 암호화된 직접 연결(WebRTC)로만 오가며 저장하지 않습니다. 창을 닫거나 새로고침하면 대화 내용이 사라집니다. 연결을 시작할 때만 아래 '외부 서비스' 표의 연결 중개 서버를 거칩니다.</li>
         <li><strong class="text-body">JSON 표 보기</strong>: 붙여 넣거나 불러온 JSON은 브라우저 안에서 표로 바꾸며, 외부로 보내거나 저장하지 않습니다. 새로고침하면 사라집니다.</li>
       </ul>
     </div></div>
@@ -79,6 +80,9 @@
             <tr><td>jsDelivr CDN</td><td>페이지 접속 시</td><td>라이브러리 요청 시 접속 IP</td></tr>
             <tr><td>OpenStreetMap</td><td>지도·장소 검색 사용 시</td><td>지도 영역 요청, 검색어</td></tr>
             <tr><td>Google 지도</td><td>[지도에서 보기]를 누를 때만</td><td>사진의 GPS 좌표</td></tr>
+            <tr><td>PeerJS 연결 중개 서버</td><td>QR 채팅에서 방을 만들거나 참여할 때</td><td>방 코드, 접속 IP와 두 기기를 잇기 위한 연결 정보 (메시지 내용은 거치지 않음)</td></tr>
+            <tr><td>Google STUN 서버</td><td>QR 채팅 연결 시</td><td>내 기기의 공인 IP 확인 요청</td></tr>
+            <tr><td>PeerJS 중계(TURN) 서버</td><td>QR 채팅에서 두 기기가 직접 연결되지 못할 때만</td><td>암호화된 메시지가 중계됨 (서버는 내용을 볼 수 없음)</td></tr>
             <tr><td>키즈 게임</td><td>메뉴로 이동 시</td><td>별도 사이트로 이동</td></tr>
           </tbody>
         </table>
@@ -92,7 +96,7 @@
 
     <div class="card bg-body-tertiary mb-3"><div class="card-body">
       <h2 class="h6 fw-bold">5. 문의 및 변경</h2>
-      <p class="small text-body-secondary mb-0">문의는 <a href="https://github.com/nemo4/page/issues" target="_blank" rel="noopener noreferrer">GitHub 저장소 Issues ↗</a>로 받습니다. 이 방침이 바뀌면 이 페이지에 시행일과 함께 공지합니다.<br>시행일: 2026년 12월 18일 (즐겨찾기·최근 사용 저장 항목 추가, JSON 표 보기 처리 안내 추가)</p>
+      <p class="small text-body-secondary mb-0">문의는 <a href="https://github.com/nemo4/page/issues" target="_blank" rel="noopener noreferrer">GitHub 저장소 Issues ↗</a>로 받습니다. 이 방침이 바뀌면 이 페이지에 시행일과 함께 공지합니다.<br>시행일: 2026년 12월 18일 (즐겨찾기·최근 사용 저장 항목 추가, JSON 표 보기·QR 채팅 처리 안내 추가)</p>
     </div></div>
   </main>
 
