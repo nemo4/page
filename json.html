@@ -141,6 +141,17 @@
             </div>
 
             <div id="tableArea" class="d-none">
+              <!-- 맨 바깥이 객체이고 안에 배열이 있을 때: 어느 부분을 표로 볼지 고르고, 나머지 항목은 위에 따로 표시 -->
+              <div id="rootBar" class="d-none mb-2">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                  <label class="small text-body-secondary" for="pickSelect">표로 볼 부분</label>
+                  <select id="pickSelect" class="form-select form-select-sm w-auto"></select>
+                </div>
+                <details id="restBox" class="small d-none" open>
+                  <summary class="text-body-secondary mb-1" id="restTitle"></summary>
+                  <div id="restBody" class="table-responsive"></div>
+                </details>
+              </div>
               <div class="table-wrap border border-secondary-subtle rounded-3">
                 <table class="table table-sm table-hover table-striped mb-0 small json-table" id="jsonTable">
                   <thead></thead>
@@ -196,7 +207,8 @@
         mode: 'flat',
         sort: null,          // { col, dir: 1 | -1 }
         query: '',
-        limit: PAGE
+        limit: PAGE,
+        userPick: null       // 사용자가 고른 '표로 볼 부분' (null: 자동, '': 전체, 그 밖: 배열 키)
       };
 
       // ===== JSON 해석 =====
@@ -411,7 +423,7 @@
       const exportText = (v) => (v === null ? '' : displayText(v));
 
       // ===== 표 만들기 (변환 규칙) =====
-      function buildTable(data, unwrap) {
+      function buildTable(data) {
         if (Array.isArray(data)) {
           if (data.some(isObj)) {
             return { kind: '객체 배열', note: '', records: data.map((v) => (isObj(v) ? v : { '(값)': v })) };
@@ -419,16 +431,35 @@
           return { kind: '값 배열', note: '', records: data.map((v, k) => ({ '#': k + 1, '값': v })) };
         }
         if (isObj(data)) {
-          // API 응답 {"data":[...], "page":1}처럼 배열 키가 하나면 그 배열을 표로
-          const arrayKeys = unwrap ? Object.keys(data).filter((k) => Array.isArray(data[k]) && data[k].length) : [];
-          if (arrayKeys.length === 1) {
-            const t = buildTable(data[arrayKeys[0]], false);
-            t.note = `${arrayKeys[0]} 배열을 표로 표시`;
-            return t;
-          }
           return { kind: '객체 하나', note: '', records: Object.keys(data).map((k) => ({ '키': k, '값': data[k] })) };
         }
         return { kind: '값 하나', note: '', records: [{ '값': data }] };
+      }
+
+      // 맨 바깥 객체 안의 (비어 있지 않은) 배열 키
+      function rootArrayKeys(data) {
+        return isObj(data) ? Object.keys(data).filter((k) => Array.isArray(data[k]) && data[k].length) : [];
+      }
+
+      // 표로 볼 부분 정하기
+      //  - API 응답 {"data":[...], "page":1}처럼 배열 키가 하나면 기본으로 그 배열을 표로,
+      //    나머지 항목(page 등)은 표 위에 따로 보여 줌 (예전에는 나머지가 사라졌음)
+      //  - 배열 키가 여러 개거나 없으면 기본은 전체를 키·값 표로
+      //  - 사용자가 고른 값(userPick)이 아직 유효하면 그것을 유지
+      function choosePick(data) {
+        const keys = rootArrayKeys(data);
+        const up = state.userPick;
+        if (up !== null && (up === '' || keys.includes(up))) return up;
+        return keys.length === 1 ? keys[0] : '';
+      }
+
+      function pickTable(data, pick) {
+        if (!pick) return buildTable(data);
+        const t = buildTable(data[pick]);
+        t.pick = pick;
+        t.rest = Object.keys(data).filter((k) => k !== pick);
+        t.note = `${pick} 배열을 표로 표시` + (t.rest.length ? ` · 나머지 ${t.rest.length}개 항목은 위에` : '');
+        return t;
       }
 
       function flatten(obj, prefix, out) {
@@ -612,13 +643,55 @@
             appendText(td, joined, q);
             return;
           }
-          td.append(makeToggle(`[${v.length}개]`, () => nestedTable(buildTable(v, false).records)));
+          td.append(makeToggle(`[${v.length}개]`, () => nestedTable(buildTable(v).records)));
           return;
         }
         const keys = Object.keys(v);
         if (!keys.length) { td.append(el('span', 'text-body-tertiary', '{}')); return; }
         td.append(makeToggle(`{${keys.length}개 항목}`, () => nestedTable(keys.map((k) => ({ '키': k, '값': v[k] })))));
       }
+
+      const rootBar = $('rootBar');
+      const pickSelect = $('pickSelect');
+      const restBox = $('restBox');
+
+      // '표로 볼 부분' 선택 상자와 나머지 항목 표
+      function renderRoot() {
+        const data = state.parsed;
+        const keys = rootArrayKeys(data);
+        if (!state.table || !keys.length) { rootBar.classList.add('d-none'); return; }
+        rootBar.classList.remove('d-none');
+
+        pickSelect.textContent = '';
+        keys.forEach((k) => {
+          const o = el('option', '', `${k} 배열 (${data[k].length}개)`);
+          o.value = k;
+          pickSelect.append(o);
+        });
+        const whole = el('option', '', '전체 (키·값 표)');
+        whole.value = '';
+        pickSelect.append(whole);
+        pickSelect.value = state.table.pick || '';
+
+        const rest = state.table.rest || [];
+        restBox.classList.toggle('d-none', !rest.length);
+        $('restBody').textContent = '';
+        if (rest.length) {
+          $('restTitle').textContent = `나머지 항목 ${rest.length}개`;
+          const restTable = nestedTable(rest.map((k) => ({ '키': k, '값': data[k] })));
+          restTable.classList.add('w-auto');
+          $('restBody').append(restTable);
+        }
+      }
+
+      pickSelect.addEventListener('change', () => {
+        state.userPick = pickSelect.value;
+        state.sort = null;
+        state.limit = PAGE;
+        state.table = prepare(pickTable(state.parsed, state.userPick));
+        renderRoot();
+        render();
+      });
 
       function render() {
         const t = state.table;
@@ -700,6 +773,7 @@
         if (!text.trim()) {
           state.parsed = undefined;
           state.table = null;
+          renderRoot();
           setInputStatus('입력을 기다리는 중', '');
           hideExportNote();
           render();
@@ -719,7 +793,8 @@
           if (r.trailingComma) fixes.push(`끝 쉼표 ${r.trailingComma}곳 무시`);
           state.parsed = r.value;
           state.fixes = fixes;
-          state.table = prepare(buildTable(r.value, true));
+          state.table = prepare(pickTable(r.value, choosePick(r.value)));
+          renderRoot();
           state.limit = PAGE;
           let msg = `✓ 올바른 JSON · ${text.length.toLocaleString()}자`;
           if (fixes.length) msg += ` · 고쳐서 읽음: ${fixes.join(', ')}`;
@@ -771,6 +846,7 @@
         $('searchInput').value = '';
         state.query = '';
         state.sort = null;
+        state.userPick = null;
         convert();
         input.focus();
       });
