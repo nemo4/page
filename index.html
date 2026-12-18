@@ -4,14 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NEMO UTILITY HUB</title>
-  <meta name="description" content="카카오톡 인앱 웹뷰를 벗어나 기본 브라우저로 즉시 연결하는 NEMO 유틸리티 허브입니다.">
+  <meta name="description" content="가입 없이 브라우저에서 바로 쓰는 개인용 유틸리티 모음입니다. 이미지 편집, 메타데이터 확인, 탈출 링크 등.">
 
-  <!-- 기존 ?u= / ?url= 링크 호환: 초경량 탈출 페이지(go.html)로 즉시 전달 -->
+  <!-- 예전 주소 호환 (메인은 도구 목록만 보여 주고, 기능 처리는 각 페이지로 넘김)
+       - ?u= / ?url=        : 예전 탈출 링크 → 초경량 탈출 페이지(go.html)
+       - ?share_url= 등      : PWA 공유 메뉴(Web Share Target, manifest action "./") → 탈출 링크 페이지 -->
   <script>
     (function () {
       const p = new URLSearchParams(window.location.search);
       if (p.get('u') || p.get('url')) {
         window.location.replace('./go.html' + window.location.search);
+      } else if (p.get('share_url') || p.get('text') || p.get('title')) {
+        window.location.replace('./link.html' + window.location.search);
       }
     })();
   </script>
@@ -25,146 +29,78 @@
   <!-- 카카오톡 / SNS 오픈그래프 공유 태그 -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="NEMO">
-  <meta property="og:title" content="NEMO | Link Escape">
-  <meta property="og:description" content="카카오톡 인앱 웹뷰를 벗어나 기본 브라우저로 연결합니다.">
+  <meta property="og:title" content="NEMO | 유틸리티 허브">
+  <meta property="og:description" content="가입 없이 브라우저에서 바로 쓰는 개인용 유틸리티 모음입니다.">
   <meta property="og:image" content="https://nemo4.github.io/page/logo_192.png">
   <meta property="og:image:width" content="192">
   <meta property="og:image:height" content="192">
 
-  <!-- Bootstrap 5.3 (커스텀 CSS 0줄) -->
+  <!-- Bootstrap 5.3 -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
-  <!-- QR 코드 생성 (단일 목적 경량 라이브러리, 기기 안에서 생성) -->
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+
+  <style>
+    /* 카드 전체가 링크(stretched-link)라 즐겨찾기 버튼은 그 위로 올려 따로 눌리게 함 */
+    .fav-toggle {
+      z-index: 2;
+      line-height: 1;
+      font-size: 1.15rem;
+    }
+    .tool-icon {
+      font-size: 1.6rem;
+      line-height: 1;
+    }
+  </style>
 </head>
 <body class="d-flex flex-column min-vh-100 bg-dark">
 
-  <!-- 공통 헤더: 메뉴·로고는 layout.js에서만 수정 (defer 금지: 본문보다 먼저 그려 깜빡임 방지) -->
+  <!-- 공통 헤더: 메뉴·로고·도구 목록(TOOLS)은 layout.js에서만 수정 (defer 금지) -->
   <nemo-header></nemo-header>
   <script src="layout.js"></script>
 
-  <!-- [기본 뷰] NEMO TOOLBOX -->
-  <main id="hubView" class="container flex-grow-1 py-5 d-none" style="max-width: 720px;">
-    <section class="text-center mb-5">
-      <svg width="64" height="64" class="rounded-3 border shadow mb-3" aria-hidden="true"><use href="#nemo-logo" /></svg>
-      <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">KAKAOTALK IN-APP ESCAPE</span></div>
-      <h1 class="display-6 fw-bold mb-2">NEMO TOOLBOX</h1>
-      <p class="text-body-secondary mx-auto mb-0" style="max-width: 460px;">
-        카카오톡 인앱 웹뷰를 건너뛰고 모바일 시스템 기본 브라우저로 즉시 연결하는 경량 유틸리티 허브입니다.
-      </p>
-    </section>
-
-    <!-- Tool 01 -->
-    <section class="card bg-body-secondary border-primary-subtle shadow-lg mb-5" aria-labelledby="tool01-title">
-      <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <span class="badge text-bg-primary">TOOL 01</span>
-          <span class="badge text-bg-secondary bg-opacity-25 text-body-secondary">CLIENT-SIDE ONLY</span>
-        </div>
-        <h2 class="h5 fw-bold mb-1" id="tool01-title">외부 브라우저 탈출 링크 생성기</h2>
-        <p class="text-body-secondary small mb-3">공유할 웹페이지나 유튜브 주소를 입력하면 카카오톡 전용 탈출 링크로 변환합니다.</p>
-
-        <form id="linkForm" novalidate>
-          <label class="form-label small text-body-secondary" for="targetUrl">이동할 원본 URL</label>
-          <div class="input-group mb-3">
-            <input
-              type="url"
-              id="targetUrl"
-              class="form-control"
-              placeholder="https://example.com 또는 유튜브 링크 입력"
-              autocomplete="url"
-              inputmode="url"
-            />
-            <button type="button" class="btn btn-outline-secondary" id="pasteBtn">붙여넣기</button>
-          </div>
-
-          <div class="alert alert-danger py-2 small d-none" id="urlError" role="alert"></div>
-          <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">탈출 링크 생성하기</button>
-        </form>
-
-        <div id="outputBox" class="border-top mt-4 pt-3 d-none" aria-live="polite">
-          <label class="form-label small text-body-secondary" for="resultUrl">변환 완료 (카카오톡 공유용)</label>
-          <input type="text" id="resultUrl" class="form-control font-monospace small text-info-emphasis mb-2" readonly />
-          <div class="d-flex gap-2">
-            <button type="button" class="btn btn-success flex-grow-1 fw-semibold" id="copyBtn">링크 복사하기</button>
-            <a id="testOpenBtn" class="btn btn-outline-secondary" href="#" target="_blank" rel="noopener noreferrer">미리 열기</a>
-          </div>
-
-          <!-- 다른 기기에서 열기: QR에는 원본 주소를 넣음
-               (카메라로 스캔하면 처음부터 기본 브라우저로 열려 탈출 단계가 필요 없고, 주소가 짧아 인식률이 높음) -->
-          <div id="qrBox" class="d-none mt-3 p-3 rounded-3 bg-body-secondary text-center">
-            <div class="small fw-semibold mb-1">📱 다른 기기에서 바로 열기</div>
-            <p class="small text-body-secondary mb-2">휴대폰 카메라로 QR을 비추면 원본 주소가 열립니다.</p>
-            <!-- 어두운 테마에서도 인식되도록 흰 배경 + 여백 포함 이미지 (모바일은 길게 눌러 저장 가능) -->
-            <img id="qrImage" class="rounded-2 border" width="200" height="200" alt="원본 주소 QR 코드" />
-            <div class="small text-body-secondary font-monospace text-break mt-2" id="qrUrlText"></div>
-            <a id="qrSaveBtn" class="btn btn-sm btn-outline-light mt-2" download="nemo-qr.png" href="#">QR 이미지 저장</a>
-          </div>
+  <main class="container flex-grow-1 py-5" style="max-width: 920px;">
+    <!-- 소개 + 검색 -->
+    <section class="mb-4">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <svg width="48" height="48" class="rounded-3 border flex-shrink-0" aria-hidden="true"><use href="#nemo-logo" /></svg>
+        <div>
+          <h1 class="h4 fw-bold mb-1">내가 쓰려고 만든 도구 모음</h1>
+          <p class="text-body-secondary small mb-0">가입 없이, 내 기기 안에서 처리 · 도구 <span id="toolCount">0</span>개</p>
         </div>
       </div>
+      <input type="search" id="toolSearch" class="form-control" placeholder="도구 검색 (예: 이미지, 링크)" aria-label="도구 검색" autocomplete="off">
     </section>
 
-    <!-- 도구 디렉토리 -->
-    <section id="roadmap" style="scroll-margin-top: 80px;"><!-- 고정 헤더에 제목이 가리지 않도록 여백 -->
-      <div class="d-flex justify-content-between align-items-baseline mb-3">
-        <h2 class="h6 fw-bold mb-0">도구 디렉토리</h2>
-        <span class="small text-body-secondary">확장 예정 모듈</span>
-      </div>
-      <div class="row row-cols-1 row-cols-md-3 g-3">
-        <div class="col">
-          <div class="card h-100 bg-body-tertiary">
-            <div class="card-body">
-              <span class="badge text-bg-primary bg-opacity-25 text-primary-emphasis mb-2">ACTIVE</span>
-              <h3 class="h6 fw-bold">링크 탈출기</h3>
-              <p class="small text-body-secondary mb-0">인앱 웹뷰를 우회해 기본 브라우저로 여는 URL을 생성합니다.</p>
-            </div>
-          </div>
-        </div>
-        <div class="col">
-          <a href="./exif.html" class="card h-100 bg-body-tertiary text-decoration-none border-primary-subtle">
-            <div class="card-body">
-              <span class="badge text-bg-success bg-opacity-25 text-success-emphasis mb-2">NEW · STEP 1</span>
-              <h3 class="h6 fw-bold text-body">이미지 메타데이터</h3>
-              <p class="small text-body-secondary mb-0">EXIF, GPS, 촬영 설정 등 이미지에 저장된 정보를 상세 조회합니다.</p>
-            </div>
-          </a>
-        </div>
-        <div class="col">
-          <a href="./camera.html" class="card h-100 bg-body-tertiary text-decoration-none border-primary-subtle">
-            <div class="card-body">
-              <span class="badge text-bg-success bg-opacity-25 text-success-emphasis mb-2">NEW</span>
-              <h3 class="h6 fw-bold text-body">이미지 편집 · 포토 변환</h3>
-              <p class="small text-body-secondary mb-0">이미지 회전·자르기·보정 및 Galaxy·iPhone 카메라 EXIF를 적용해 JPG로 저장합니다.</p>
-            </div>
-          </a>
-        </div>
-        <!-- 키즈 게임: 별도 저장소(nemo4/kids-game) 페이지로 연결 -->
-        <div class="col">
-          <a href="https://nemo4.github.io/kids-game/" class="card h-100 bg-body-tertiary text-decoration-none border-primary-subtle">
-            <div class="card-body">
-              <span class="badge text-bg-warning bg-opacity-25 text-warning-emphasis mb-2">GAME</span>
-              <h3 class="h6 fw-bold text-body">포리네 콩콩마을 돈 놀이</h3>
-              <p class="small text-body-secondary mb-0">친구를 골라서 돈 계산 놀이를 하는 아이용 게임입니다.</p>
-            </div>
-          </a>
-        </div>
-      </div>
+    <!-- 즐겨찾기 (☆로 고정한 도구) -->
+    <section id="favSection" class="mb-4" aria-labelledby="fav-title">
+      <h2 class="h6 fw-bold mb-2" id="fav-title">★ 즐겨찾기</h2>
+      <div id="favGrid" class="row row-cols-2 row-cols-md-4 g-2"></div>
+      <p id="favEmpty" class="small text-body-secondary mb-0">자주 쓰는 도구 카드의 ☆를 누르면 여기에 고정됩니다.</p>
     </section>
+
+    <!-- 최근 사용 (즐겨찾기에 없는 것만) -->
+    <section id="recentSection" class="mb-4 d-none" aria-labelledby="recent-title">
+      <div class="d-flex justify-content-between align-items-baseline mb-2">
+        <h2 class="h6 fw-bold mb-0" id="recent-title">최근 사용</h2>
+        <button type="button" class="btn btn-link btn-sm p-0 link-secondary text-decoration-none" id="clearRecentBtn">기록 지우기</button>
+      </div>
+      <div id="recentGrid" class="row row-cols-2 row-cols-md-4 g-2"></div>
+    </section>
+
+    <!-- 전체 도구 (헤더 '전체 도구' 메뉴가 이 앵커로 이동) -->
+    <section id="tools" style="scroll-margin-top: 80px;" aria-labelledby="tools-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h6 fw-bold mb-0" id="tools-title">전체 도구</h2>
+        <div id="categoryFilter" class="d-flex flex-wrap gap-1" role="group" aria-label="카테고리 필터"></div>
+      </div>
+      <div id="toolGrid" class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3"></div>
+      <p id="noResult" class="small text-body-secondary d-none mt-2 mb-0">찾는 도구가 없습니다.</p>
+    </section>
+
+    <p id="storageNote" class="small text-body-secondary mt-4 mb-0">
+      즐겨찾기·최근 사용은 이 기기 브라우저에만 저장되며 서버로 보내지 않습니다.
+    </p>
   </main>
-
-  <!-- [공유 수신 뷰] Web Share Target -->
-  <section id="shareView" class="container flex-grow-1 d-none align-items-center justify-content-center py-5" style="max-width: 440px;" aria-live="polite">
-    <div class="card w-100 bg-body-secondary text-center shadow-lg">
-      <div class="card-body p-4">
-        <span class="badge text-bg-primary bg-opacity-25 text-primary-emphasis mb-3" id="shareBadge">SHARE TARGET</span>
-        <h2 class="h5 fw-bold mb-2" id="shareHeading">탈출 링크 변환 완료</h2>
-        <p class="small text-body-secondary mb-3" id="shareSubtext">카카오톡 채팅방에 붙여넣기 하세요.</p>
-        <input type="text" id="shareResultInput" class="form-control font-monospace small text-info-emphasis mb-3" readonly />
-        <button type="button" id="shareCopyBtn" class="btn btn-success w-100 fw-semibold mb-3">링크 복사하기</button>
-        <div><a href="./" class="link-secondary small">새 링크 직접 만들기</a></div>
-      </div>
-    </div>
-  </section>
 
   <!-- 공통 푸터: layout.js에서만 수정 -->
   <nemo-footer></nemo-footer>
@@ -177,229 +113,207 @@
         });
       }
 
-      const params = new URLSearchParams(window.location.search);
-      const rawShareUrl = params.get('share_url');
-      const rawShareText = params.get('text');
-      const rawShareTitle = params.get('title');
+      const hub = window.NEMO_HUB;
+      if (!hub) return;
+      const tools = hub.tools;
 
-      function getEscapeBaseUrl() {
-        return new URL('./go.html', window.location.href).href;
+      const toolCount = document.getElementById('toolCount');
+      const toolSearch = document.getElementById('toolSearch');
+      const favSection = document.getElementById('favSection');
+      const favGrid = document.getElementById('favGrid');
+      const favEmpty = document.getElementById('favEmpty');
+      const recentSection = document.getElementById('recentSection');
+      const recentGrid = document.getElementById('recentGrid');
+      const clearRecentBtn = document.getElementById('clearRecentBtn');
+      const categoryFilter = document.getElementById('categoryFilter');
+      const toolGrid = document.getElementById('toolGrid');
+      const noResult = document.getElementById('noResult');
+      const storageNote = document.getElementById('storageNote');
+
+      let activeCategory = '전체';
+      toolCount.textContent = String(tools.length);
+
+      function findTool(id) {
+        return tools.find((t) => t.id === id);
       }
 
-      function parseSafeHttpUrl(raw) {
-        if (!raw) return null;
-        let candidate = String(raw).trim();
-        if (!candidate) return null;
-
-        const embedded = candidate.match(/https?:\/\/[^\s<>"']+/i);
-        if (embedded) {
-          candidate = embedded[0].replace(/[),.!?;:'"\]}>]+$/, '');
-        } else if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(candidate)) {
-          candidate = 'https://' + candidate;
-        }
-
-        try {
-          const parsed = new URL(candidate);
-          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-          if (!parsed.hostname || (!parsed.hostname.includes('.') && parsed.hostname !== 'localhost')) return null;
-          return parsed;
-        } catch {
-          return null;
+      // 링크 공통 속성 (외부 도구는 ↗ 표시, 클릭 시 최근 사용 기록)
+      function setupToolLink(a, tool) {
+        a.href = tool.href;
+        a.className = 'stretched-link text-decoration-none text-body';
+        if (tool.external) {
+          // 외부 사이트는 layout.js가 방문을 알 수 없으므로 클릭할 때 기록
+          a.addEventListener('click', () => hub.recordRecent(tool.id));
         }
       }
 
-      async function copyTextSafe(text, inputEl) {
-        if (navigator.clipboard && window.isSecureContext) {
-          try {
-            await navigator.clipboard.writeText(text);
-            return true;
-          } catch {}
+      function makeNameNode(tool) {
+        const frag = document.createDocumentFragment();
+        frag.append(tool.name);
+        if (tool.external) {
+          const ext = document.createElement('span');
+          ext.className = 'small opacity-75 ms-1';
+          ext.setAttribute('aria-hidden', 'true');
+          ext.textContent = '↗';
+          const sr = document.createElement('span');
+          sr.className = 'visually-hidden';
+          sr.textContent = '(외부 사이트)';
+          frag.append(ext, sr);
         }
-        if (inputEl) {
-          inputEl.focus();
-          inputEl.select();
-          inputEl.setSelectionRange(0, text.length);
-          try {
-            return document.execCommand('copy');
-          } catch {
-            return false;
-          }
-        }
-        return false;
+        return frag;
       }
 
-      function flashButtonLabel(btn, successText, defaultText) {
-        btn.textContent = successText;
-        setTimeout(() => { btn.textContent = defaultText; }, 1800);
+      // ☆/★ 즐겨찾기 토글 버튼
+      function makeFavButton(tool, isFav) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `fav-toggle btn btn-sm btn-link position-absolute top-0 end-0 m-1 p-1 text-decoration-none ${isFav ? 'text-warning' : 'text-body-secondary'}`;
+        btn.textContent = isFav ? '★' : '☆';
+        btn.setAttribute('aria-pressed', isFav ? 'true' : 'false');
+        btn.setAttribute('aria-label', `${tool.name} 즐겨찾기 ${isFav ? '해제' : '추가'}`);
+        btn.addEventListener('click', () => toggleFavorite(tool.id));
+        return btn;
       }
 
-      const hubView = document.getElementById('hubView');
-      const shareView = document.getElementById('shareView');
+      // 큰 카드 (전체 도구 목록)
+      function makeToolCard(tool, isFav) {
+        const col = document.createElement('div');
+        col.className = 'col';
+        const card = document.createElement('div');
+        card.className = 'card h-100 bg-body-tertiary position-relative';
+        const body = document.createElement('div');
+        body.className = 'card-body pe-5';
 
-      // [공유 수신 모드] Web Share Target
-      if (rawShareUrl || rawShareText || rawShareTitle) {
-        shareView.classList.remove('d-none');
-        shareView.classList.add('d-flex');
+        const top = document.createElement('div');
+        top.className = 'd-flex align-items-center gap-2 mb-2';
+        const icon = document.createElement('span');
+        icon.className = 'tool-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = tool.icon;
+        const badge = document.createElement('span');
+        badge.className = 'badge text-bg-secondary bg-opacity-25 text-body-secondary fw-normal';
+        badge.textContent = tool.category;
+        top.append(icon, badge);
 
-        const shareObj =
-          parseSafeHttpUrl(rawShareUrl) ||
-          parseSafeHttpUrl(rawShareText) ||
-          parseSafeHttpUrl(rawShareTitle);
+        const title = document.createElement('h3');
+        title.className = 'h6 fw-bold mb-1';
+        const a = document.createElement('a');
+        setupToolLink(a, tool);
+        a.append(makeNameNode(tool));
+        title.appendChild(a);
 
-        const badgeEl = document.getElementById('shareBadge');
-        const headingEl = document.getElementById('shareHeading');
-        const subtextEl = document.getElementById('shareSubtext');
-        const inputEl = document.getElementById('shareResultInput');
-        const copyBtn = document.getElementById('shareCopyBtn');
+        const desc = document.createElement('p');
+        desc.className = 'small text-body-secondary mb-0';
+        desc.textContent = tool.desc;
 
-        if (!shareObj) {
-          badgeEl.textContent = 'INVALID LINK';
-          headingEl.textContent = '공유된 링크를 찾지 못했습니다';
-          subtextEl.textContent = '공유 데이터에 올바른 웹 주소(http/https)가 포함되어 있지 않습니다.';
-          inputEl.classList.add('d-none');
-          copyBtn.classList.add('d-none');
+        body.append(top, title, desc);
+        card.append(body, makeFavButton(tool, isFav));
+        col.appendChild(card);
+        return col;
+      }
+
+      // 작은 카드 (즐겨찾기 · 최근 사용)
+      function makeMiniCard(tool, isFav) {
+        const col = document.createElement('div');
+        col.className = 'col';
+        const card = document.createElement('div');
+        card.className = `card h-100 position-relative ${isFav ? 'border-warning-subtle bg-body-secondary' : 'bg-body-tertiary'}`;
+        const body = document.createElement('div');
+        body.className = 'card-body d-flex align-items-center gap-2 py-2 ps-2 pe-4';
+        const icon = document.createElement('span');
+        icon.className = 'fs-5';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = tool.icon;
+        const a = document.createElement('a');
+        setupToolLink(a, tool);
+        a.classList.add('small', 'fw-semibold', 'text-truncate');
+        a.append(makeNameNode(tool));
+        body.append(icon, a);
+        card.appendChild(body);
+        if (isFav) card.appendChild(makeFavButton(tool, true));
+        col.appendChild(card);
+        return col;
+      }
+
+      function toggleFavorite(id) {
+        const data = hub.readStore();
+        data.favorites = data.favorites.includes(id)
+          ? data.favorites.filter((x) => x !== id)
+          : data.favorites.concat(id);
+        if (!hub.writeStore(data)) {
+          storageNote.textContent = '이 브라우저(시크릿 모드·일부 앱 내 브라우저)에서는 즐겨찾기를 저장할 수 없습니다.';
+          storageNote.classList.add('text-warning');
           return;
         }
+        render();
+      }
 
-        const finalNemoUrl = `${getEscapeBaseUrl()}?u=${encodeURIComponent(shareObj.href)}`;
-        inputEl.value = finalNemoUrl;
+      function matchesSearch(tool, q) {
+        if (!q) return true;
+        const hay = `${tool.name} ${tool.desc} ${tool.category}`.toLowerCase();
+        return q.split(/\s+/).every((word) => hay.includes(word));
+      }
 
-        copyTextSafe(finalNemoUrl, null).then((copied) => {
-          if (copied) {
-            badgeEl.textContent = 'AUTO COPIED';
-            headingEl.textContent = '탈출 링크 복사 완료!';
-          }
+      function renderCategoryFilter() {
+        const cats = ['전체'].concat(Array.from(new Set(tools.map((t) => t.category))));
+        categoryFilter.innerHTML = '';
+        cats.forEach((cat) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const active = cat === activeCategory;
+          btn.className = `btn btn-sm rounded-pill ${active ? 'btn-light' : 'btn-outline-secondary'}`;
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.textContent = cat;
+          btn.addEventListener('click', () => {
+            activeCategory = cat;
+            render();
+          });
+          categoryFilter.appendChild(btn);
         });
-
-        inputEl.addEventListener('click', () => inputEl.select());
-        copyBtn.addEventListener('click', async () => {
-          const ok = await copyTextSafe(finalNemoUrl, inputEl);
-          flashButtonLabel(copyBtn, ok ? '복사되었습니다 ✓' : '직접 선택해 복사하세요', '링크 복사하기');
-        });
-        return;
       }
 
-      // [기본 허브 UI]
-      hubView.classList.remove('d-none');
+      function render() {
+        const data = hub.readStore();
+        const favIds = data.favorites.filter((id) => findTool(id));
+        const q = toolSearch.value.trim().toLowerCase();
+        const searching = q.length > 0;
 
-      const linkForm = document.getElementById('linkForm');
-      const targetInput = document.getElementById('targetUrl');
-      const pasteBtn = document.getElementById('pasteBtn');
-      const errorEl = document.getElementById('urlError');
-      const outputBox = document.getElementById('outputBox');
-      const resultInput = document.getElementById('resultUrl');
-      const copyBtn = document.getElementById('copyBtn');
-      const testOpenBtn = document.getElementById('testOpenBtn');
+        // 즐겨찾기 (검색 중에는 숨겨 결과에 집중)
+        favSection.classList.toggle('d-none', searching);
+        favGrid.innerHTML = '';
+        favIds.forEach((id) => favGrid.appendChild(makeMiniCard(findTool(id), true)));
+        favEmpty.classList.toggle('d-none', favIds.length > 0);
 
-      function showError(msg) {
-        if (!msg) {
-          errorEl.textContent = '';
-          errorEl.classList.add('d-none');
-          return;
-        }
-        errorEl.textContent = msg;
-        errorEl.classList.remove('d-none');
+        // 최근 사용 (즐겨찾기와 겹치는 건 제외)
+        const recentIds = data.recent.filter((id) => findTool(id) && !favIds.includes(id));
+        recentGrid.innerHTML = '';
+        recentIds.forEach((id) => recentGrid.appendChild(makeMiniCard(findTool(id), false)));
+        recentSection.classList.toggle('d-none', searching || recentIds.length === 0);
+
+        // 전체 도구 (카테고리 + 검색 필터)
+        renderCategoryFilter();
+        toolGrid.innerHTML = '';
+        const visible = tools.filter((t) =>
+          (activeCategory === '전체' || t.category === activeCategory) && matchesSearch(t, q)
+        );
+        visible.forEach((t) => toolGrid.appendChild(makeToolCard(t, favIds.includes(t.id))));
+        noResult.classList.toggle('d-none', visible.length > 0);
       }
 
-      pasteBtn.addEventListener('click', async () => {
-        if (!navigator.clipboard || !navigator.clipboard.readText) {
-          targetInput.focus();
-          showError('이 브라우저에서는 클립보드 자동 읽기를 지원하지 않습니다. 직접 붙여넣기 해주세요.');
-          return;
-        }
-        try {
-          const clipText = await navigator.clipboard.readText();
-          if (clipText) {
-            targetInput.value = clipText.trim();
-            showError('');
-          }
-        } catch {
-          targetInput.focus();
-          showError('클립보드 접근 권한이 필요합니다. 입력창에 직접 붙여넣기 해주세요.');
-        }
+      toolSearch.addEventListener('input', render);
+
+      clearRecentBtn.addEventListener('click', () => {
+        const data = hub.readStore();
+        data.recent = [];
+        hub.writeStore(data);
+        render();
       });
 
-      linkForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const parsed = parseSafeHttpUrl(targetInput.value);
-        if (!parsed) {
-          outputBox.classList.add('d-none');
-          showError('올바른 웹 주소(예: https://youtube.com/...)를 입력해주세요.');
-          targetInput.focus();
-          return;
-        }
+      // 다른 탭에서 즐겨찾기를 바꿨거나, 뒤로 가기로 돌아왔을 때(bfcache) 최신 상태로 다시 그림
+      window.addEventListener('storage', (e) => { if (e.key === 'nemo.hub.v1') render(); });
+      window.addEventListener('pageshow', (e) => { if (e.persisted) render(); });
 
-        showError('');
-        const generated = `${getEscapeBaseUrl()}?u=${encodeURIComponent(parsed.href)}`;
-        resultInput.value = generated;
-        testOpenBtn.href = generated;
-        renderQr(parsed.href);
-        outputBox.classList.remove('d-none');
-      });
-
-      // ---------------------------------------------------------------
-      // QR 코드: 외부 API 없이 기기 안에서 생성 (입력 주소가 외부로 전송되지 않음)
-      // ---------------------------------------------------------------
-      const qrBox = document.getElementById('qrBox');
-      const qrImage = document.getElementById('qrImage');
-      const qrUrlText = document.getElementById('qrUrlText');
-      const qrSaveBtn = document.getElementById('qrSaveBtn');
-
-      // text를 QR PNG(dataURL)로 변환. 라이브러리 미로딩/용량 초과 시 null
-      function makeQrDataUrl(text) {
-        if (typeof window.qrcode !== 'function') return null;
-        try {
-          // URL은 UTF-8 바이트로 인코딩 (한글 등 비ASCII 대비)
-          if (window.qrcode.stringToBytesFuncs && window.qrcode.stringToBytesFuncs['UTF-8']) {
-            window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8'];
-          }
-          const qr = window.qrcode(0, 'M'); // 0: 주소 길이에 맞춰 크기 자동, M: 오류 복원 15%
-          qr.addData(text, 'Byte');
-          qr.make();
-
-          const count = qr.getModuleCount();
-          const quiet = 4; // QR 표준 여백(모듈 4칸)
-          const cell = Math.max(4, Math.ceil(400 / (count + quiet * 2))); // 저장 이미지가 약 400px 이상이 되도록
-          const size = (count + quiet * 2) * cell;
-
-          const canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, size, size);
-          ctx.fillStyle = '#000000';
-          for (let r = 0; r < count; r++) {
-            for (let c = 0; c < count; c++) {
-              if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
-            }
-          }
-          return canvas.toDataURL('image/png');
-        } catch (err) {
-          console.error('QR 생성 실패:', err);
-          return null;
-        }
-      }
-
-      function renderQr(text) {
-        const dataUrl = makeQrDataUrl(text);
-        if (!dataUrl) {
-          // 라이브러리를 못 불러왔거나(오프라인 등) 주소가 너무 길면 QR 영역만 숨기고 링크 기능은 유지
-          qrBox.classList.add('d-none');
-          return;
-        }
-        qrImage.src = dataUrl;
-        qrSaveBtn.href = dataUrl;
-        qrUrlText.textContent = text;
-        qrBox.classList.remove('d-none');
-      }
-
-      resultInput.addEventListener('click', () => resultInput.select());
-
-      copyBtn.addEventListener('click', async () => {
-        const ok = await copyTextSafe(resultInput.value, resultInput);
-        flashButtonLabel(copyBtn, ok ? '복사되었습니다 ✓' : '직접 선택해 복사하세요', '링크 복사하기');
-      });
+      render();
     })();
   </script>
 </body>

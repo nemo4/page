@@ -1,7 +1,7 @@
 {
-  "name": "NEMO 링크 변환",
+  "name": "NEMO 유틸리티 허브",
   "short_name": "NEMO",
-  "description": "카카오톡 인앱 브라우저 탈출 링크 변환기",
+  "description": "가입 없이 브라우저에서 바로 쓰는 개인용 유틸리티 모음",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

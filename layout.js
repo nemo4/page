@@ -1,6 +1,8 @@
 /*
- * NEMO 공통 레이아웃 (index.html / exif.html / camera.html / privacy.html 공용)
- * - 헤더 메뉴, 푸터, 로고 SVG 심볼은 이 파일에서만 수정합니다.
+ * NEMO 공통 레이아웃 (index.html / link.html / exif.html / camera.html / privacy.html 공용)
+ * - 도구 목록(TOOLS), 헤더 메뉴, 푸터, 로고 SVG 심볼은 이 파일에서만 수정합니다.
+ * - 새 도구 추가: 페이지를 만들고 아래 TOOLS 배열에 한 줄만 추가하면
+ *   메인 카드·헤더 메뉴·푸터에 자동으로 반영됩니다.
  * - 사용법:
  *   1) <body> 바로 아래 (defer 금지: 본문보다 먼저 그려야 헤더 깜빡임이 없음)
  *        <nemo-header></nemo-header>
@@ -13,16 +15,81 @@
 (function () {
   'use strict';
 
-  // 메뉴 목록: 항목 추가/순서 변경은 여기서만 합니다.
-  // page: 현재 페이지 판별용 파일명 / external: 다른 사이트로 이동하는 링크
-  const NAV_ITEMS = [
-    { page: 'index.html', href: './', label: '탈출 링크' },
-    { page: 'exif.html', href: './exif.html', label: '메타데이터' },
-    { page: 'camera.html', href: './camera.html', label: '이미지 편집' },
-    // 별도 저장소(nemo4/kids-game) GitHub Pages, 게임 쪽에 허브 복귀 버튼이 있어 같은 탭으로 엶
-    { href: 'https://nemo4.github.io/kids-game/', label: '키즈 게임', external: true },
-    { href: './#roadmap', indexHref: '#roadmap', label: '도구 목록' }
+  // ===== 도구 목록 (메인 카드 · 헤더 메뉴 · 푸터 공용) =====
+  // id: 즐겨찾기·최근 사용 저장용 고유값 (한 번 정하면 바꾸지 말 것)
+  // page: 현재 페이지 판별용 파일명 / href: 이동 주소
+  // icon: 이모지 / category: 메인 필터 분류 / nav: 헤더 메뉴 노출 여부
+  // external: 다른 사이트로 이동하는 링크
+  const TOOLS = [
+    {
+      id: 'camera', page: 'camera.html', href: './camera.html', icon: '🖼️',
+      name: '이미지 편집', category: '이미지', nav: true,
+      desc: '크기 조절·자르기·보정 후 JPG로 저장합니다. 카메라 EXIF도 입힐 수 있습니다.'
+    },
+    {
+      id: 'exif', page: 'exif.html', href: './exif.html', icon: '🔍',
+      name: '메타데이터', category: '이미지', nav: true,
+      desc: '사진에 저장된 EXIF·GPS·촬영 설정 정보를 확인합니다.'
+    },
+    {
+      id: 'link', page: 'link.html', href: './link.html', icon: '🔗',
+      name: '탈출 링크', category: '링크', nav: true,
+      desc: '카카오톡 등 인앱 브라우저 대신 기본 브라우저로 여는 링크와 QR을 만듭니다.'
+    },
+    {
+      // 별도 저장소(nemo4/kids-game) GitHub Pages, 게임 쪽에 허브 복귀 버튼이 있어 같은 탭으로 엶
+      id: 'kids-game', href: 'https://nemo4.github.io/kids-game/', icon: '🎮',
+      name: '키즈 게임', category: '놀이', nav: true, external: true,
+      desc: '친구를 골라서 돈 계산 놀이를 하는 아이용 게임입니다.'
+    }
   ];
+
+  // 헤더 메뉴: nav가 켜진 도구 + 전체 도구(메인 목록 앵커)
+  const NAV_ITEMS = TOOLS
+    .filter(function (t) { return t.nav; })
+    .map(function (t) { return { page: t.page, href: t.href, label: t.name, external: t.external }; })
+    .concat([{ href: './#tools', indexHref: '#tools', label: '전체 도구' }]);
+
+  // ===== 즐겨찾기 · 최근 사용 (이 기기 브라우저의 localStorage에만 저장, 서버 전송 없음) =====
+  const STORE_KEY = 'nemo.hub.v1';
+  const RECENT_MAX = 4;
+
+  function readStore() {
+    try {
+      const data = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+      return {
+        favorites: Array.isArray(data.favorites) ? data.favorites : [],
+        recent: Array.isArray(data.recent) ? data.recent : []
+      };
+    } catch (e) {
+      // 시크릿 모드·일부 인앱 브라우저는 저장소 접근이 막힐 수 있음 → 기능만 조용히 끔
+      return { favorites: [], recent: [] };
+    }
+  }
+
+  function writeStore(data) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(data));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // 최근 사용 기록 (맨 앞에 추가, 중복 제거, 최대 RECENT_MAX개)
+  function recordRecent(id) {
+    const data = readStore();
+    data.recent = [id].concat(data.recent.filter(function (x) { return x !== id; })).slice(0, RECENT_MAX);
+    writeStore(data);
+  }
+
+  // 메인(index.html)에서 쓰도록 공개
+  window.NEMO_HUB = {
+    tools: TOOLS,
+    readStore: readStore,
+    writeStore: writeStore,
+    recordRecent: recordRecent
+  };
 
   // 공용 로고 심볼 (헤더·본문·푸터의 <use href="#nemo-logo">가 모두 참조)
   const LOGO_SYMBOL =
@@ -42,6 +109,11 @@
   // 현재 파일명 (GitHub Pages의 /page/ 처럼 파일명이 없으면 index.html로 간주)
   const current = location.pathname.split('/').pop() || 'index.html';
   const isIndex = current === 'index.html';
+
+  // 도구 페이지에 들어오면 '최근 사용'에 기록 (헤더 메뉴·주소창으로 와도 반영)
+  TOOLS.forEach(function (t) {
+    if (t.page && t.page === current) recordRecent(t.id);
+  });
 
   function renderItem(item) {
     const active = item.page === current;
@@ -103,8 +175,10 @@
       target + (active ? ' aria-current="page"' : '') + '>' + item.label + ext + '</a></li>';
   }
 
-  // 푸터 '도구' 목록은 헤더 메뉴(NAV_ITEMS)를 재사용 (앵커 메뉴인 '도구 목록'은 제외)
-  const FOOTER_TOOL_ITEMS = NAV_ITEMS.filter(function (item) { return item.page || item.external; });
+  // 푸터 '도구' 목록은 TOOLS 전체를 그대로 사용 (헤더에 안 보이는 도구도 포함)
+  const FOOTER_TOOL_ITEMS = TOOLS.map(function (t) {
+    return { page: t.page, href: t.href, label: t.name, external: t.external };
+  });
 
   const PRIVACY_BADGE_CLASS = 'badge rounded-pill bg-success bg-opacity-10 text-success-emphasis border border-success-subtle fw-normal px-3 py-2';
 
@@ -165,7 +239,7 @@
     replaceSlot('nemo-footer', FOOTER_HTML);
   }
 
-  // 모바일: 같은 페이지 안 앵커(#roadmap 등)를 누르면 펼쳐진 메뉴를 닫음
+  // 모바일: 같은 페이지 안 앵커(#tools 등)를 누르면 펼쳐진 메뉴를 닫음
   // (Bootstrap은 defer로 로드되므로 클릭 시점에 확인)
   function bindMenuClose() {
     const menu = document.getElementById('mainNav');
