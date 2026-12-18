@@ -101,7 +101,7 @@
   <script>
     // 서비스 워커 등록 (다른 페이지와 동일)
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch((err) => {
         console.error('SW Error:', err);
       });
     }
