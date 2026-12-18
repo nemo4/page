@@ -129,7 +129,7 @@
       <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">JSON TO TABLE</span></div>
       <h1 class="display-6 fw-bold mb-2">JSON 표 보기</h1>
       <p class="text-body-secondary mx-auto mb-0" style="max-width: 520px;">
-        챗GPT·API에서 받은 JSON을 붙여 넣으면 바로 표로 보여 줍니다. 엑셀·노션·블로그에 붙여 넣을 수 있게 복사하거나 CSV로 저장하세요.
+        챗GPT·API에서 받은 JSON을 붙여 넣으면 바로 표로 보여 줍니다. 엑셀·노션·블로그에 붙여 넣을 수 있게 복사하거나 JSON·CSV 파일로 저장하세요.
       </p>
     </section>
 
@@ -183,7 +183,17 @@
                   <li><button type="button" class="dropdown-item" data-copy="html">블로그용 <span class="text-body-secondary small">(HTML 표)</span></button></li>
                 </ul>
               </div>
-              <button type="button" class="btn btn-sm btn-outline-light" id="csvBtn">CSV 저장</button>
+              <!-- 다운로드: 누르면 JSON, ▾에서 CSV 선택 -->
+              <div class="btn-group">
+                <button type="button" class="btn btn-sm btn-outline-light" id="dlJsonBtn" title="지금 표에 보이는 행(검색·정렬 반영)을 원래 JSON 모양으로 저장">JSON 다운로드</button>
+                <button type="button" class="btn btn-sm btn-outline-light dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                  <span class="visually-hidden">다른 형식으로 다운로드</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><button type="button" class="dropdown-item" data-dl="json">JSON <span class="text-body-secondary small">(.json)</span></button></li>
+                  <li><button type="button" class="dropdown-item" data-dl="csv">CSV <span class="text-body-secondary small">(.csv, 엑셀용)</span></button></li>
+                </ul>
+              </div>
             </div>
             <div id="exportNote" class="small mb-2 d-none" aria-live="polite"></div>
 
@@ -206,6 +216,12 @@
                   <summary class="text-body-secondary mb-1" id="restTitle"></summary>
                   <div id="restBody" class="table-responsive"></div>
                 </details>
+              </div>
+              <!-- 접힌 칸({n개 항목}, [n개])이 있을 때만 보임 -->
+              <div id="toggleBar" class="d-none gap-2 justify-content-end mb-1">
+                <button type="button" class="btn btn-link btn-sm p-0" id="expandAllBtn">▾ 모두 펼치기</button>
+                <span class="text-body-tertiary">·</span>
+                <button type="button" class="btn btn-link btn-sm p-0" id="collapseAllBtn">▸ 모두 접기</button>
               </div>
               <div class="table-wrap border border-secondary-subtle rounded-3">
                 <table class="table table-sm table-hover table-striped mb-0 small json-table" id="jsonTable">
@@ -481,9 +497,9 @@
       function buildTable(data) {
         if (Array.isArray(data)) {
           if (data.some(isObj)) {
-            return { kind: '객체 배열', note: '', records: data.map((v) => (isObj(v) ? v : { '(값)': v })) };
+            return { kind: '객체 배열', note: '', items: data, records: data.map((v) => (isObj(v) ? v : { '(값)': v })) };
           }
-          return { kind: '값 배열', note: '', records: data.map((v, k) => ({ '#': k + 1, '값': v })) };
+          return { kind: '값 배열', note: '', items: data, records: data.map((v, k) => ({ '#': k + 1, '값': v })) };
         }
         if (isObj(data)) {
           return { kind: '객체 하나', note: '', records: Object.keys(data).map((k) => ({ '키': k, '값': data[k] })) };
@@ -648,13 +664,16 @@
         btn.type = 'button';
         btn.setAttribute('aria-expanded', 'false');
         let sub = null;
-        btn.addEventListener('click', () => {
-          if (!sub) { sub = build(); wrap.append(sub); }
-          else sub.classList.toggle('d-none');
-          const open = !sub.classList.contains('d-none');
+        // open: true 펼침 / false 접음 / undefined 반대로
+        const setOpen = (open) => {
+          if (open === undefined) open = !sub || sub.classList.contains('d-none');
+          if (open && !sub) { sub = build(); wrap.append(sub); }
+          if (sub) sub.classList.toggle('d-none', !open);
           btn.textContent = `${open ? '▾' : '▸'} ${label}`;
           btn.setAttribute('aria-expanded', String(open));
-        });
+        };
+        btn.nemoSetOpen = setOpen;
+        btn.addEventListener('click', () => setOpen());
         wrap.append(btn);
         return wrap;
       }
@@ -737,7 +756,40 @@
           restTable.classList.add('w-auto');
           $('restBody').append(restTable);
         }
+        updateToggleBar();
       }
+
+      // ===== 모두 펼치기 / 모두 접기 =====
+      const toggleBar = $('toggleBar');
+      const MAX_EXPAND = 3000; // 한 번에 펼칠 최대 개수 (너무 많으면 화면이 멈춤)
+
+      function updateToggleBar() {
+        const has = !!tableArea.querySelector('.toggle-btn');
+        toggleBar.classList.toggle('d-none', !has);
+        toggleBar.classList.toggle('d-flex', has);
+      }
+
+      // 펼친 칸 안에 또 접힌 칸이 생기므로, 더 없을 때까지 반복해서 펼침
+      $('expandAllBtn').addEventListener('click', () => {
+        let opened = 0;
+        for (let round = 0; round < 50; round++) {
+          const closed = tableArea.querySelectorAll('.toggle-btn[aria-expanded="false"]');
+          if (!closed.length) break;
+          for (const b of closed) {
+            if (opened >= MAX_EXPAND) break;
+            b.nemoSetOpen(true);
+            opened++;
+          }
+          if (opened >= MAX_EXPAND) {
+            showExportNote(`접힌 칸이 많아 ${MAX_EXPAND.toLocaleString()}개까지만 펼쳤어요. 검색으로 행을 줄여 보세요.`, false, false);
+            break;
+          }
+        }
+      });
+
+      $('collapseAllBtn').addEventListener('click', () => {
+        tableArea.querySelectorAll('.toggle-btn[aria-expanded="true"]').forEach((b) => b.nemoSetOpen(false));
+      });
 
       pickSelect.addEventListener('change', () => {
         state.userPick = pickSelect.value;
@@ -813,6 +865,7 @@
         if (q) parts.push(`검색 결과 ${idx.length.toLocaleString()}행`);
         if (idx.length > state.limit) parts.push(`처음 ${state.limit.toLocaleString()}행만 표시 (복사·저장은 전체)`);
         tableStatus.textContent = parts.join(' · ');
+        updateToggleBar();
       }
 
       // ===== 변환 실행 =====
@@ -1134,19 +1187,51 @@
         });
       });
 
-      $('csvBtn').addEventListener('click', () => {
-        if (!needTable()) return;
-        const d = exportData();
-        const blob = new Blob([toCsv(d)], { type: 'text/csv;charset=utf-8' });
+      function saveFile(text, name, type) {
+        const blob = new Blob([text], { type });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'json-table.csv';
+        a.download = name;
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // JSON 다운로드: 표가 배열에서 왔으면 지금 보이는 행(검색·정렬 반영)을 원래 모양 그대로,
+      // 객체 하나·값 하나면 그 값 전체. 16자리 이상 정수도 원래 숫자 그대로 저장
+      function downloadJson() {
+        const t = state.table;
+        let data;
+        let count = '';
+        if (t.items) {
+          const idx = viewIndexes();
+          data = idx.map((k) => t.items[k]);
+          count = ` (${idx.length.toLocaleString()}개${t.pick ? `, ${t.pick} 배열` : ''})`;
+        } else {
+          data = state.parsed;
+        }
+        const name = t.pick ? `${t.pick.replace(/[\\/:*?"<>|]+/g, '_')}.json` : 'json-table.json';
+        saveFile(stringify(data, 2) + '\n', name, 'application/json;charset=utf-8');
+        showExportNote(`${name}로 저장했어요${count}`, false, true);
+      }
+
+      function downloadCsv() {
+        const d = exportData();
+        saveFile(toCsv(d), 'json-table.csv', 'text/csv;charset=utf-8');
         showExportNote(`json-table.csv로 저장했어요 (${d.rows.length.toLocaleString()}행, 엑셀에서 한글이 깨지지 않게 저장)`, d.bigNum, true);
+      }
+
+      $('dlJsonBtn').addEventListener('click', () => {
+        if (needTable()) downloadJson();
+      });
+      document.querySelectorAll('[data-dl]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (!needTable()) return;
+          if (b.dataset.dl === 'csv') downloadCsv();
+          else downloadJson();
+        });
       });
 
       render();
