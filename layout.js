@@ -143,7 +143,6 @@
             '</span>' +
           '</a>' +
           '<div class="d-flex align-items-center gap-2 order-md-3">' +
-            '<span class="badge rounded-pill text-bg-success bg-opacity-25 text-success-emphasis border border-success-subtle">● READY</span>' +
             '<button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="메뉴 열기">' +
               '<span class="navbar-toggler-icon"></span>' +
             '</button>' +
@@ -180,16 +179,9 @@
     return { page: t.page, href: t.href, label: t.name, external: t.external };
   });
 
-  const PRIVACY_BADGE_CLASS = 'badge rounded-pill bg-success bg-opacity-10 text-success-emphasis border border-success-subtle fw-normal px-3 py-2';
-
   const FOOTER_HTML =
     '<footer class="border-top bg-body-tertiary pt-4 pb-3 text-body-secondary small">' +
       '<div class="container" style="max-width: 920px;">' +
-        // 개인정보 안내 문구
-        '<div class="d-flex flex-wrap justify-content-center gap-2 mb-4">' +
-          '<span class="' + PRIVACY_BADGE_CLASS + '">🔒 회원가입·쿠키·추적 없음</span>' +
-          '<span class="' + PRIVACY_BADGE_CLASS + '">📱 이미지는 기기 안에서만 처리</span>' +
-        '</div>' +
         '<div class="row g-4 mb-3">' +
           // 소개
           '<div class="col-12 col-md-5">' +
