@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEMO | QR 코드 읽기</title>
+  <meta name="description" content="QR 코드 이미지를 올리면 안에 담긴 원본 문자열과 링크를 보여 줍니다. 이미지는 기기 안에서만 처리됩니다.">
+
+  <!-- PWA 매니페스트 및 아이콘 설정 -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo_192.png">
+  <meta name="theme-color" content="#212529">
+
+  <!-- Bootstrap 5.3 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <!-- QR 코드 해석 (단일 목적 경량 라이브러리, 기기 안에서 해석) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+
+  <style>
+    .qr-preview {
+      max-width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body class="d-flex flex-column min-vh-100 bg-dark">
+
+  <!-- 공통 헤더: 메뉴·로고·도구 목록(TOOLS)은 layout.js에서만 수정 (defer 금지) -->
+  <nemo-header></nemo-header>
+  <script src="layout.js"></script>
+
+  <main class="container flex-grow-1 py-5" style="max-width: 760px;">
+    <section class="text-center mb-4">
+      <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">QR CODE READER</span></div>
+      <h1 class="display-6 fw-bold mb-2">QR 코드 읽기</h1>
+      <p class="text-body-secondary mx-auto mb-0" style="max-width: 480px;">
+        QR 코드가 담긴 사진이나 캡처 이미지를 올리면 안에 들어 있는 원본 문자열과 링크를 보여 줍니다.
+      </p>
+    </section>
+
+    <!-- 이미지 선택 -->
+    <section class="card bg-body-secondary border-primary-subtle shadow-lg mb-4" aria-labelledby="upload-title">
+      <div class="card-body p-4">
+        <h2 class="h6 fw-bold mb-3" id="upload-title">QR 이미지 올리기</h2>
+        <label
+          id="dropZone"
+          for="fileInput"
+          class="d-block border border-2 border-secondary-subtle rounded-3 p-4 text-center bg-body-tertiary mb-2"
+          role="button"
+          tabindex="0"
+        >
+          <div class="fw-semibold mb-1">여기를 눌러 이미지를 고르거나 끌어다 놓으세요</div>
+          <div class="small text-body-secondary">PC에서는 캡처한 이미지를 붙여넣기(Ctrl+V)해도 됩니다. 이미지는 서버로 전송되지 않습니다.</div>
+          <input type="file" id="fileInput" class="d-none" accept="image/*" />
+        </label>
+        <div id="statusAlert" class="alert py-2 small d-none mb-0 mt-3" role="alert"></div>
+      </div>
+    </section>
+
+    <!-- 결과 -->
+    <section id="resultSection" class="card bg-body-secondary shadow-sm d-none" aria-labelledby="result-title" aria-live="polite">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h6 fw-bold mb-0" id="result-title">읽은 내용</h2>
+          <span id="typeBadge" class="badge text-bg-info bg-opacity-25 text-info-emphasis border border-info-subtle"></span>
+        </div>
+
+        <div class="row g-4">
+          <div class="col-md-4 text-center">
+            <img id="previewImg" class="qr-preview rounded border" alt="올린 QR 이미지" />
+          </div>
+          <div class="col-md-8">
+            <!-- 원본 문자열 -->
+            <label class="form-label small text-body-secondary mb-1" for="rawText">원본 문자열</label>
+            <textarea id="rawText" class="form-control font-monospace small mb-2" rows="4" readonly></textarea>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+              <button type="button" class="btn btn-sm btn-outline-light" id="copyRawBtn">문자열 복사</button>
+              <span class="small text-body-secondary" id="rawLength"></span>
+            </div>
+
+            <!-- 링크 -->
+            <div id="linkBox" class="d-none">
+              <div class="small text-body-secondary mb-1">링크</div>
+              <ul id="linkList" class="list-unstyled d-grid gap-2 mb-2"></ul>
+              <p class="small text-warning-emphasis mb-0">⚠️ 모르는 곳에서 받은 QR이라면, 열기 전에 주소가 맞는지 꼭 확인하세요.</p>
+            </div>
+
+            <!-- 와이파이 -->
+            <div id="wifiBox" class="d-none">
+              <div class="small text-body-secondary mb-1">와이파이 정보</div>
+              <table class="table table-sm small align-middle mb-0">
+                <tbody id="wifiTable"></tbody>
+              </table>
+            </div>
+
+            <p id="noLinkText" class="small text-body-secondary d-none mb-0">링크가 없는 일반 텍스트입니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 공통 푸터: layout.js에서만 수정 -->
+  <nemo-footer></nemo-footer>
+
+  <script>
+    (function () {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+          console.error('SW Error:', err);
+        });
+      }
+
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+      const statusAlert = document.getElementById('statusAlert');
+      const resultSection = document.getElementById('resultSection');
+      const typeBadge = document.getElementById('typeBadge');
+      const previewImg = document.getElementById('previewImg');
+      const rawText = document.getElementById('rawText');
+      const rawLength = document.getElementById('rawLength');
+      const copyRawBtn = document.getElementById('copyRawBtn');
+      const linkBox = document.getElementById('linkBox');
+      const linkList = document.getElementById('linkList');
+      const wifiBox = document.getElementById('wifiBox');
+      const wifiTable = document.getElementById('wifiTable');
+      const noLinkText = document.getElementById('noLinkText');
+
+      let previewUrl = null;
+
+      // 링크로 열어도 안전한 형식만 허용 (javascript:, data:, intent: 등은 링크로 만들지 않음)
+      const SAFE_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:', 'sms:'];
+
+      function showStatus(msg, kind) {
+        if (!msg) {
+          statusAlert.className = 'alert py-2 small d-none mb-0 mt-3';
+          statusAlert.textContent = '';
+          return;
+        }
+        statusAlert.className = `alert alert-${kind || 'danger'} py-2 small mb-0 mt-3`;
+        statusAlert.textContent = msg;
+      }
+
+      async function copyText(text, btn) {
+        let ok = false;
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            ok = true;
+          } catch (e) {}
+        }
+        if (!ok) {
+          // 구형·인앱 브라우저 대비: 임시 입력칸으로 복사
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'absolute';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          try { ok = document.execCommand('copy'); } catch (e) {}
+          ta.remove();
+        }
+        if (btn) {
+          const original = btn.textContent;
+          btn.textContent = ok ? '복사됨 ✓' : '직접 선택해 복사하세요';
+          setTimeout(() => { btn.textContent = original; }, 1600);
+        }
+      }
+
+      function loadImage(file) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => resolve({ img, url });
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error('이미지 로드 실패'));
+          };
+          img.src = url;
+        });
+      }
+
+      // 지정한 긴 변 길이로 그려서 QR 해석 시도
+      function decodeAtSize(img, longSide) {
+        const w0 = img.naturalWidth;
+        const h0 = img.naturalHeight;
+        const scale = longSide / Math.max(w0, h0);
+        const w = Math.max(1, Math.round(w0 * scale));
+        const h = Math.max(1, Math.round(h0 * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        // 투명 배경 PNG는 검정으로 깔리면 인식이 안 되므로 흰 배경 먼저
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, w, h);
+        return window.jsQR(data.data, w, h, { inversionAttempts: 'attemptBoth' });
+      }
+
+      // 사진 크기·QR 크기가 제각각이라 여러 크기로 차례로 시도
+      function decodeImage(img) {
+        const natural = Math.max(img.naturalWidth, img.naturalHeight);
+        const sizes = [];
+        if (natural < 400) sizes.push(natural * 2);          // 작은 캡처는 키워서
+        sizes.push(Math.min(natural, 1200), 800, Math.min(natural, 2000), 500);
+        const tried = new Set();
+        for (const s of sizes) {
+          const size = Math.round(s);
+          if (size < 50 || tried.has(size)) continue;
+          tried.add(size);
+          const result = decodeAtSize(img, size);
+          if (result && result.data) return result;
+        }
+        return null;
+      }
+
+      function toSafeUrl(raw) {
+        try {
+          const u = new URL(raw);
+          return SAFE_PROTOCOLS.includes(u.protocol.toLowerCase()) ? u : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      // WIFI:T:WPA;S:이름;P:비밀번호;H:false;; 형식 해석 (\; \: \\ 이스케이프 처리)
+      function parseWifi(text) {
+        if (!/^WIFI:/i.test(text)) return null;
+        const body = text.slice(5);
+        const fields = {};
+        let key = '';
+        let val = '';
+        let readingKey = true;
+        for (let i = 0; i < body.length; i++) {
+          const ch = body[i];
+          if (ch === '\\' && i + 1 < body.length) {
+            if (readingKey) key += body[++i]; else val += body[++i];
+          } else if (readingKey && ch === ':') {
+            readingKey = false;
+          } else if (!readingKey && ch === ';') {
+            if (key) fields[key.toUpperCase()] = val;
+            key = '';
+            val = '';
+            readingKey = true;
+          } else if (readingKey) {
+            key += ch;
+          } else {
+            val += ch;
+          }
+        }
+        if (key && !readingKey) fields[key.toUpperCase()] = val;
+        return fields.S !== undefined ? fields : null;
+      }
+
+      // 문자열에서 열 수 있는 링크 목록과 종류 판별
+      function analyze(text) {
+        const trimmed = text.trim();
+        const links = [];
+        const seen = new Set();
+        const addLink = (u) => {
+          if (u && !seen.has(u.href)) {
+            seen.add(u.href);
+            links.push(u);
+          }
+        };
+
+        const wifi = parseWifi(trimmed);
+        if (wifi) return { type: '와이파이', links, wifi, unsafeScheme: false };
+
+        // SMSTO:번호:내용 → sms:번호
+        const smsto = trimmed.match(/^SMSTO:([^:]*)/i);
+        if (smsto) addLink(toSafeUrl(`sms:${smsto[1]}`));
+
+        const whole = toSafeUrl(trimmed);
+        if (whole) addLink(whole);
+        else if (/^www\.[^\s]+\.[^\s]+$/i.test(trimmed)) addLink(toSafeUrl(`https://${trimmed}`));
+
+        // 문장 속에 섞인 웹 주소
+        const found = trimmed.match(/https?:\/\/[^\s<>"']+/gi) || [];
+        found.forEach((m) => addLink(toSafeUrl(m.replace(/[),.!?;:'"\]}>]+$/, ''))));
+
+        // 링크처럼 생겼지만 허용하지 않는 형식(javascript: 등)
+        const unsafeScheme = links.length === 0 && /^[a-z][a-z\d+\-.]*:/i.test(trimmed) && !/^(MECARD|BEGIN|MATMSG|SMSTO|WIFI|GEO):/i.test(trimmed);
+
+        let type = '텍스트';
+        if (links.length) {
+          const p = links[0].protocol;
+          type = p === 'mailto:' ? '이메일' : p === 'tel:' ? '전화번호' : p === 'sms:' ? '문자' : '웹 주소';
+        } else if (/^BEGIN:VCARD/i.test(trimmed) || /^MECARD:/i.test(trimmed)) {
+          type = '연락처';
+        } else if (/^BEGIN:VEVENT/i.test(trimmed)) {
+          type = '일정';
+        } else if (/^GEO:/i.test(trimmed)) {
+          type = '위치';
+        }
+        return { type, links, wifi: null, unsafeScheme };
+      }
+
+      function makeLinkItem(u) {
+        const li = document.createElement('li');
+        li.className = 'p-2 rounded border bg-body-tertiary';
+
+        const urlText = document.createElement('div');
+        urlText.className = 'font-monospace small text-info-emphasis text-break mb-2';
+        // 화면에는 한글 등을 읽기 쉽게 풀어서 표시 (실제 링크·복사는 표준 인코딩 주소 사용)
+        try {
+          urlText.textContent = decodeURI(u.href);
+        } catch (e) {
+          urlText.textContent = u.href;
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'd-flex flex-wrap gap-2';
+
+        const open = document.createElement('a');
+        open.className = 'btn btn-sm btn-primary';
+        open.href = u.href;
+        if (u.protocol === 'http:' || u.protocol === 'https:') {
+          open.target = '_blank';
+          open.rel = 'noopener noreferrer';
+          open.textContent = '열기';
+        } else {
+          open.textContent = u.protocol === 'mailto:' ? '메일 쓰기' : u.protocol === 'tel:' ? '전화 걸기' : '문자 보내기';
+        }
+
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'btn btn-sm btn-outline-light';
+        copy.textContent = '주소 복사';
+        copy.addEventListener('click', () => copyText(u.href, copy));
+
+        actions.append(open, copy);
+
+        // 웹 주소는 카카오톡 등에서 기본 브라우저로 열리는 탈출 링크도 바로 복사
+        if (u.protocol === 'http:' || u.protocol === 'https:') {
+          const escape = document.createElement('button');
+          escape.type = 'button';
+          escape.className = 'btn btn-sm btn-outline-secondary';
+          escape.textContent = '탈출 링크 복사';
+          escape.title = '카카오톡 등 인앱 브라우저 대신 기본 브라우저로 열리는 링크';
+          escape.addEventListener('click', () => {
+            const escapeUrl = `${new URL('./go.html', window.location.href).href}?u=${encodeURIComponent(u.href)}`;
+            copyText(escapeUrl, escape);
+          });
+          actions.appendChild(escape);
+        }
+
+        li.append(urlText, actions);
+        return li;
+      }
+
+      function addWifiRow(label, value, copyable) {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.className = 'text-body-secondary fw-normal';
+        th.style.width = '90px';
+        th.textContent = label;
+        const td = document.createElement('td');
+        td.className = 'font-monospace text-break';
+        td.textContent = value;
+        const tdBtn = document.createElement('td');
+        tdBtn.className = 'text-end';
+        if (copyable && value) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-sm btn-outline-light py-0';
+          btn.textContent = '복사';
+          btn.addEventListener('click', () => copyText(value, btn));
+          tdBtn.appendChild(btn);
+        }
+        tr.append(th, td, tdBtn);
+        wifiTable.appendChild(tr);
+      }
+
+      function renderResult(text) {
+        const info = analyze(text);
+
+        typeBadge.textContent = info.type;
+        rawText.value = text;
+        rawLength.textContent = `${text.length}자`;
+
+        linkList.innerHTML = '';
+        info.links.forEach((u) => linkList.appendChild(makeLinkItem(u)));
+        linkBox.classList.toggle('d-none', info.links.length === 0);
+
+        wifiTable.innerHTML = '';
+        if (info.wifi) {
+          const sec = info.wifi.T || '';
+          addWifiRow('이름(SSID)', info.wifi.S, true);
+          addWifiRow('보안', sec && sec.toLowerCase() !== 'nopass' ? sec : '없음', false);
+          if (info.wifi.P) addWifiRow('비밀번호', info.wifi.P, true);
+          if (/^true$/i.test(info.wifi.H || '')) addWifiRow('숨김', '숨겨진 네트워크', false);
+        }
+        wifiBox.classList.toggle('d-none', !info.wifi);
+
+        noLinkText.textContent = info.unsafeScheme
+          ? '열 수 없는 형식의 주소라 링크로 만들지 않았습니다. 원본 문자열만 확인하세요.'
+          : '링크가 없는 내용입니다.';
+        noLinkText.classList.toggle('d-none', info.links.length > 0 || !!info.wifi);
+
+        resultSection.classList.remove('d-none');
+        resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      async function handleFile(file) {
+        if (!file) return;
+        if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.name || '')) {
+          showStatus('이미지 파일만 올릴 수 있습니다.');
+          return;
+        }
+        if (typeof window.jsQR !== 'function') {
+          showStatus('QR 해석 라이브러리를 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.');
+          return;
+        }
+
+        showStatus('QR 코드를 찾는 중…', 'secondary');
+        let loaded;
+        try {
+          loaded = await loadImage(file);
+        } catch (e) {
+          showStatus('이 이미지를 열 수 없습니다. 다른 형식(JPG, PNG)으로 시도해 주세요.');
+          return;
+        }
+
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = loaded.url;
+        previewImg.src = previewUrl;
+
+        // 큰 사진은 계산이 길어 화면이 멈춘 것처럼 보이지 않도록 한 박자 쉬고 해석
+        await new Promise((r) => setTimeout(r, 30));
+        const result = decodeImage(loaded.img);
+
+        if (!result) {
+          resultSection.classList.add('d-none');
+          showStatus('QR 코드를 찾지 못했습니다. QR이 크고 선명하게 보이도록 잘라서 다시 올려 보세요.');
+          return;
+        }
+
+        showStatus('');
+        renderResult(result.data);
+      }
+
+      copyRawBtn.addEventListener('click', () => copyText(rawText.value, copyRawBtn));
+      rawText.addEventListener('focus', () => rawText.select());
+
+      fileInput.addEventListener('change', (e) => {
+        handleFile(e.target.files && e.target.files[0]);
+        fileInput.value = '';
+      });
+
+      dropZone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-primary');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-primary');
+        });
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        handleFile(file);
+      });
+
+      // 캡처 이미지 붙여넣기 (Ctrl+V)
+      document.addEventListener('paste', (e) => {
+        const items = (e.clipboardData && e.clipboardData.items) || [];
+        for (const item of items) {
+          if (item.kind === 'file' && item.type.startsWith('image/')) {
+            e.preventDefault();
+            handleFile(item.getAsFile());
+            return;
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
