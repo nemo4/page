@@ -36,6 +36,23 @@
     .cropper-container img {
       filter: var(--preview-filter, none);
     }
+    /* 결과 미리보기: 작은 결과물은 실제 크기 그대로, 큰 결과물은 영역에 맞춰 축소 */
+    .result-stage {
+      min-height: 120px;
+      max-height: 380px;
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background-color: #111315;
+    }
+    .result-stage img {
+      display: block;
+      max-width: 100%;
+      max-height: 360px;
+      object-fit: contain;
+    }
   </style>
 </head>
 <body class="d-flex flex-column min-vh-100 bg-dark">
@@ -112,10 +129,10 @@
     <section class="card bg-body-secondary shadow-sm mb-4" aria-labelledby="editor-title">
       <div class="card-body p-4">
         <div class="d-flex justify-content-between align-items-center mb-3">
-          <span class="badge text-bg-info bg-opacity-25 text-info-emphasis border border-info-subtle">STEP 02 · 자유 영역 편집</span>
+          <span class="badge text-bg-info bg-opacity-25 text-info-emphasis border border-info-subtle">STEP 02 · 크기 조절 · 편집</span>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="resetEditBtn">편집 초기화</button>
         </div>
-        <h2 class="h5 fw-bold mb-3" id="editor-title">영역 선택 · 자유 회전 · 반전 · 보정</h2>
+        <h2 class="h5 fw-bold mb-3" id="editor-title">크기 조절 · 자르기 · 보정</h2>
 
         <div class="row g-4 align-items-start">
           <!-- 인터랙티브 Cropper 스테이지 -->
@@ -142,44 +159,11 @@
             </div>
           </div>
 
-          <!-- 우측 세부 컨트롤 -->
+          <!-- 우측 세부 컨트롤: 자주 쓰는 기능(크기 → 자르기 비율 → 화질) 우선, 회전·보정은 접어서 아래로 -->
           <div class="col-lg-5 small">
-            <!-- 자유 각도 회전 (수평 맞추기) -->
-            <div class="mb-3">
-              <label class="form-label text-body-secondary fw-semibold d-flex justify-content-between mb-1" for="fineRotateRange">
-                <span>자유 각도 회전 (수평 맞추기)</span>
-                <span class="font-monospace text-info-emphasis" id="fineRotateVal">0°</span>
-              </label>
-              <input type="range" class="form-range" id="fineRotateRange" min="-45" max="45" step="1" value="0" />
-            </div>
-
-            <!-- 90° 회전 및 반전 -->
-            <div class="mb-3">
-              <div class="text-body-secondary fw-semibold mb-1">90° 회전 및 반전</div>
-              <div class="d-flex flex-wrap gap-1">
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="rotLeftBtn">↺ 90°</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="rotRightBtn">↻ 90°</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="flipHBtn">⇄ 좌우 반전</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="flipVBtn">⇅ 상하 반전</button>
-              </div>
-            </div>
-
-            <!-- 선택 영역 비율 고정 -->
-            <div class="mb-3">
-              <label class="form-label text-body-secondary fw-semibold mb-1" for="aspectRatioSelect">선택 영역 비율</label>
-              <select id="aspectRatioSelect" class="form-select form-select-sm">
-                <option value="free" selected>자유 영역 (드래그)</option>
-                <option value="orig">원본 비율 고정</option>
-                <option value="4:3">4:3 (가로)</option>
-                <option value="3:4">3:4 (세로)</option>
-                <option value="1:1">1:1 (정사각형)</option>
-                <option value="16:9">16:9 (와이드)</option>
-              </select>
-            </div>
-
-            <!-- 출력 크기 조절 (원본 / 픽셀별 / 퍼센트별) -->
-            <div class="mb-3 p-2 border rounded bg-body">
-              <div class="text-body-secondary fw-semibold mb-2">출력 크기 조절</div>
+            <!-- ① 크기 조절 (원본 / 픽셀별 / 퍼센트별) -->
+            <div class="mb-3 p-3 border border-primary-subtle rounded bg-body">
+              <div class="fw-bold mb-2">① 크기 조절</div>
               <div class="btn-group btn-group-sm w-100 mb-2" role="group" aria-label="크기 조절 방식">
                 <input type="radio" class="btn-check" name="resizeMode" id="resizeModeOrig" value="original" checked>
                 <label class="btn btn-outline-primary" for="resizeModeOrig">원본 크기</label>
@@ -189,8 +173,17 @@
                 <label class="btn btn-outline-primary" for="resizeModePercent">퍼센트별</label>
               </div>
 
-              <!-- 픽셀별: 너비/높이 직접 입력 + 긴 변 프리셋 -->
+              <!-- 픽셀별: 자주 쓰는 긴 변 프리셋을 먼저, 직접 입력은 그 아래 -->
               <div id="resizePixelPanel" class="d-none">
+                <div class="text-body-secondary mb-1">긴 변 길이 빠른 선택</div>
+                <div class="d-flex flex-wrap gap-1 mb-2" aria-label="긴 변 기준 빠른 선택">
+                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="3840" title="4K">3840</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="2560">2560</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="1920" title="FHD">1920</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="1280" title="HD">1280</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="1080" title="SNS 권장">1080</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="800">800</button>
+                </div>
                 <div class="row g-2 mb-2">
                   <div class="col-6">
                     <label class="form-label small text-body-secondary mb-1" for="resizeWidthInput">너비 (px)</label>
@@ -201,74 +194,116 @@
                     <input type="number" inputmode="numeric" min="1" max="20000" step="1" class="form-control form-control-sm" id="resizeHeightInput" placeholder="자동">
                   </div>
                 </div>
-                <div class="d-flex flex-wrap gap-1 mb-2" aria-label="긴 변 기준 빠른 선택">
-                  <span class="small text-body-secondary align-self-center me-1">긴 변:</span>
-                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="3840">3840 (4K)</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="2560">2560</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="1920">1920 (FHD)</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="1280">1280 (HD)</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="1080">1080 (SNS)</button>
-                  <button type="button" class="btn btn-sm btn-outline-secondary resize-long-btn" data-long="800">800</button>
-                </div>
                 <div class="form-check">
                   <input class="form-check-input" type="checkbox" id="keepRatioCheck" checked>
-                  <label class="form-check-label small" for="keepRatioCheck">가로 세로 비율 유지 <span class="text-body-secondary">(입력한 상자 안에 맞춤)</span></label>
+                  <label class="form-check-label small" for="keepRatioCheck">가로 세로 비율 유지</label>
                 </div>
               </div>
 
               <!-- 퍼센트별 -->
               <div id="resizePercentPanel" class="d-none">
-                <label class="form-label small text-body-secondary d-flex justify-content-between mb-1" for="resizePercentRange">
-                  <span>배율</span><span id="resizePercentVal">50%</span>
-                </label>
-                <input type="range" class="form-range" id="resizePercentRange" min="5" max="200" step="5" value="50">
-                <div class="d-flex flex-wrap gap-1">
+                <div class="d-flex flex-wrap gap-1 mb-2">
                   <button type="button" class="btn btn-sm btn-outline-secondary resize-pct-btn" data-pct="25">25%</button>
                   <button type="button" class="btn btn-sm btn-outline-secondary resize-pct-btn" data-pct="50">50%</button>
                   <button type="button" class="btn btn-sm btn-outline-secondary resize-pct-btn" data-pct="75">75%</button>
                   <button type="button" class="btn btn-sm btn-outline-secondary resize-pct-btn" data-pct="150">150%</button>
                   <button type="button" class="btn btn-sm btn-outline-secondary resize-pct-btn" data-pct="200">200%</button>
                 </div>
+                <label class="form-label small text-body-secondary d-flex justify-content-between mb-1" for="resizePercentRange">
+                  <span>직접 조절</span><span id="resizePercentVal" class="font-monospace text-info-emphasis">50%</span>
+                </label>
+                <input type="range" class="form-range" id="resizePercentRange" min="5" max="200" step="5" value="50">
               </div>
 
-              <div id="noEnlargeWrap" class="form-check mt-2 d-none">
+              <div id="noEnlargeWrap" class="form-check mt-1 d-none">
                 <input class="form-check-input" type="checkbox" id="noEnlargeCheck" checked>
-                <label class="form-check-label small" for="noEnlargeCheck">원본보다 작을 경우 확대 안 함</label>
+                <label class="form-check-label small" for="noEnlargeCheck">원본보다 작으면 확대 안 함</label>
               </div>
-              <div class="small text-body-secondary mt-1">여러 장을 변환할 때도 같은 기준이 장마다 각각 적용됩니다.</div>
+              <div id="batchResizeNote" class="small text-body-secondary mt-1 d-none">여러 장일 때도 같은 기준이 사진마다 각각 적용됩니다.</div>
             </div>
 
-            <!-- 밝기 / 대비 -->
-            <div class="row g-2 mb-2">
-              <div class="col-6">
-                <label class="form-label text-body-secondary d-flex justify-content-between mb-1" for="brightnessRange">
-                  <span>밝기</span><span id="brightnessVal">100%</span>
-                </label>
-                <input type="range" class="form-range" id="brightnessRange" min="50" max="150" value="100" />
-              </div>
-              <div class="col-6">
-                <label class="form-label text-body-secondary d-flex justify-content-between mb-1" for="contrastRange">
-                  <span>대비</span><span id="contrastVal">100%</span>
-                </label>
-                <input type="range" class="form-range" id="contrastRange" min="50" max="150" value="100" />
-              </div>
+            <!-- ② 자르기 비율 -->
+            <div class="mb-3">
+              <label class="form-label fw-bold mb-1" for="aspectRatioSelect">② 자르기 비율</label>
+              <select id="aspectRatioSelect" class="form-select form-select-sm">
+                <option value="free" selected>자유 영역 (드래그)</option>
+                <option value="orig">원본 비율 고정</option>
+                <option value="1:1">1:1 (정사각형)</option>
+                <option value="4:3">4:3 (가로)</option>
+                <option value="3:4">3:4 (세로)</option>
+                <option value="16:9">16:9 (와이드)</option>
+              </select>
             </div>
 
-            <!-- 흑백 필터 & JPG 화질 -->
-            <div class="row g-2 align-items-center">
-              <div class="col-6">
+            <!-- ③ 저장 화질 -->
+            <div class="mb-3">
+              <label class="form-label fw-bold d-flex justify-content-between mb-1" for="qualityRange">
+                <span>③ 저장 화질 (JPG)</span><span id="qualityVal" class="font-monospace text-info-emphasis">95%</span>
+              </label>
+              <input type="range" class="form-range" id="qualityRange" min="60" max="100" value="95" />
+              <div class="text-body-secondary">낮출수록 파일 용량이 작아집니다.</div>
+            </div>
+
+            <!-- 고급: 회전 · 반전 · 색 보정 (자주 쓰지 않아 접어 둠, Bootstrap JS 없이 동작하도록 details 사용) -->
+            <details class="border rounded px-3 py-2">
+              <summary class="fw-semibold" style="cursor: pointer;">회전 · 반전 · 색 보정</summary>
+              <div class="pt-3">
+                <div class="mb-3">
+                  <div class="text-body-secondary fw-semibold mb-1">90° 회전 및 반전</div>
+                  <div class="d-flex flex-wrap gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="rotLeftBtn">↺ 90°</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="rotRightBtn">↻ 90°</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="flipHBtn">⇄ 좌우</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="flipVBtn">⇅ 상하</button>
+                  </div>
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label text-body-secondary fw-semibold d-flex justify-content-between mb-1" for="fineRotateRange">
+                    <span>수평 맞추기 (자유 회전)</span>
+                    <span class="font-monospace text-info-emphasis" id="fineRotateVal">0°</span>
+                  </label>
+                  <input type="range" class="form-range" id="fineRotateRange" min="-45" max="45" step="1" value="0" />
+                </div>
+
+                <div class="row g-2 mb-2">
+                  <div class="col-6">
+                    <label class="form-label text-body-secondary d-flex justify-content-between mb-1" for="brightnessRange">
+                      <span>밝기</span><span id="brightnessVal">100%</span>
+                    </label>
+                    <input type="range" class="form-range" id="brightnessRange" min="50" max="150" value="100" />
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label text-body-secondary d-flex justify-content-between mb-1" for="contrastRange">
+                      <span>대비</span><span id="contrastVal">100%</span>
+                    </label>
+                    <input type="range" class="form-range" id="contrastRange" min="50" max="150" value="100" />
+                  </div>
+                </div>
+
                 <div class="form-check form-switch">
                   <input class="form-check-input" type="checkbox" id="grayscaleCheck" />
                   <label class="form-check-label" for="grayscaleCheck">흑백 필터</label>
                 </div>
               </div>
-              <div class="col-6">
-                <label class="form-label text-body-secondary d-flex justify-content-between mb-1" for="qualityRange">
-                  <span>JPG 화질</span><span id="qualityVal">95%</span>
-                </label>
-                <input type="range" class="form-range" id="qualityRange" min="60" max="100" value="95" />
-              </div>
-            </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 결과 미리보기: 실제로 저장될 이미지를 그대로 보여 주고 바로 다운로드 -->
+        <div id="resultWrap" class="mt-4 p-3 rounded border border-success-subtle bg-body-tertiary d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <span class="fw-bold">결과 미리보기 <span class="small text-body-secondary fw-normal">(실제 저장될 이미지)</span></span>
+            <span class="small font-monospace text-info-emphasis" id="resultInfoText">-</span>
+          </div>
+          <div class="result-stage rounded border mb-2">
+            <img id="resultImg" alt="편집 결과 미리보기" />
+            <span id="resultLoading" class="small text-body-secondary">미리보기 만드는 중…</span>
+          </div>
+          <button type="button" id="downloadCurrentBtn" class="btn btn-success w-100 fw-bold py-2">이 사진 다운로드 (JPG)</button>
+          <div class="small text-body-secondary mt-2">
+            설정을 바꾸면 결과가 자동으로 갱신됩니다. 화면보다 큰 사진은 줄여서 보여 줍니다.
+            모바일에서는 위 이미지를 길게 눌러 저장할 수도 있습니다.
           </div>
         </div>
       </div>
@@ -529,6 +564,17 @@
       const noEnlargeWrap = document.getElementById('noEnlargeWrap');
       const noEnlargeCheck = document.getElementById('noEnlargeCheck');
       let lastCropSize = null; // 현재 미리보기 선택 영역 크기 (출력 크기 표시 갱신용)
+      const batchResizeNote = document.getElementById('batchResizeNote');
+
+      // 결과 미리보기 / 단일 다운로드
+      const resultWrap = document.getElementById('resultWrap');
+      const resultImg = document.getElementById('resultImg');
+      const resultLoading = document.getElementById('resultLoading');
+      const resultInfoText = document.getElementById('resultInfoText');
+      const downloadCurrentBtn = document.getElementById('downloadCurrentBtn');
+      let resultObjectUrl = null;
+      let previewTimer = null;
+      let cropperReady = false;
       const brightnessRange = document.getElementById('brightnessRange');
       const brightnessVal = document.getElementById('brightnessVal');
       const contrastRange = document.getElementById('contrastRange');
@@ -630,6 +676,8 @@
           outputDimText.textContent = '출력: -';
           resizeWidthInput.placeholder = '자동';
           resizeHeightInput.placeholder = '자동';
+          updateQuickButtonState();
+          schedulePreview();
           return;
         }
         const dim = computeScaledDimensions(lastCropSize.width, lastCropSize.height);
@@ -637,6 +685,95 @@
         // 비워둔 칸에는 현재 사진 기준 자동 계산값을 회색으로 보여줌
         resizeWidthInput.placeholder = editState.resizeWidth > 0 ? '자동' : `자동 (${dim.width})`;
         resizeHeightInput.placeholder = editState.resizeHeight > 0 ? '자동' : `자동 (${dim.height})`;
+        updateQuickButtonState();
+        schedulePreview();
+      }
+
+      // 지금 설정과 일치하는 빠른 선택 버튼을 강조
+      function updateQuickButtonState() {
+        document.querySelectorAll('.resize-long-btn').forEach((btn) => {
+          const n = Number(btn.dataset.long);
+          btn.classList.toggle('active', editState.keepRatio && editState.resizeWidth === n && editState.resizeHeight === n);
+        });
+        document.querySelectorAll('.resize-pct-btn').forEach((btn) => {
+          btn.classList.toggle('active', editState.resizePercent === Number(btn.dataset.pct));
+        });
+      }
+
+      function formatBytes(n) {
+        if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(2)} MB`;
+        return `${Math.max(1, Math.round(n / 1024))} KB`;
+      }
+
+      // 크롭 캔버스 → 최종 JPEG(크기 조절·보정·EXIF 포함) 바이트와 파일명
+      function finalizeItemOutput(croppedCanvas, item, index) {
+        const dim = computeScaledDimensions(croppedCanvas.width, croppedCanvas.height);
+        let jpegDataUrl = buildFinalJpegDataUrl(croppedCanvas);
+        const dateObj = getTargetDate(item.file);
+        if (enableExifCheck.checked && window.piexif) {
+          jpegDataUrl = window.piexif.insert(buildCameraExifBytes(dateObj), jpegDataUrl);
+        }
+        return {
+          name: getOutputFileName(item.file, index, dateObj),
+          bytes: dataUrlToUint8Array(jpegDataUrl),
+          width: dim.width,
+          height: dim.height
+        };
+      }
+
+      // 현재 편집 중인 사진의 최종 결과물 생성
+      function buildCurrentOutput() {
+        const item = queueItems[previewIndex];
+        if (!item || !cropperInstance || !cropperReady) return null;
+        const croppedCanvas = cropperInstance.getCroppedCanvas({
+          fillColor: '#000000',
+          imageSmoothingEnabled: true,
+          imageSmoothingQuality: 'high'
+        });
+        if (!croppedCanvas) return null;
+        return finalizeItemOutput(croppedCanvas, item, previewIndex);
+      }
+
+      function triggerDownload(blob, fileName) {
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+      }
+
+      // 설정·영역이 바뀔 때마다 결과 미리보기 갱신 (드래그 중 과부하 방지용 지연 실행)
+      function schedulePreview() {
+        if (!queueItems[previewIndex]) {
+          resultWrap.classList.add('d-none');
+          return;
+        }
+        resultWrap.classList.remove('d-none');
+        resultLoading.classList.remove('d-none');
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(renderResultPreview, 450);
+      }
+
+      function renderResultPreview() {
+        let out = null;
+        try {
+          out = buildCurrentOutput();
+        } catch (err) {
+          console.error(err);
+        }
+        if (!out) return;
+        if (resultObjectUrl) URL.revokeObjectURL(resultObjectUrl);
+        resultObjectUrl = URL.createObjectURL(new Blob([out.bytes], { type: 'image/jpeg' }));
+        resultImg.src = resultObjectUrl;
+        resultLoading.classList.add('d-none');
+
+        const src = lastCropSize
+          ? `${Math.round(lastCropSize.width)} × ${Math.round(lastCropSize.height)} → `
+          : '';
+        resultInfoText.textContent = `${src}${out.width} × ${out.height} px · ${formatBytes(out.bytes.length)}`;
       }
 
       // 크기 조절 UI → editState 동기화
@@ -645,6 +782,7 @@
         resizePixelPanel.classList.toggle('d-none', mode !== 'pixel');
         resizePercentPanel.classList.toggle('d-none', mode !== 'percent');
         noEnlargeWrap.classList.toggle('d-none', mode === 'original');
+        batchResizeNote.classList.toggle('d-none', mode === 'original' || queueItems.length < 2);
         resizePercentVal.textContent = `${editState.resizePercent}%`;
         refreshOutputDimText();
       }
@@ -660,6 +798,7 @@
 
       function updatePreviewFilter() {
         cropperStage.style.setProperty('--preview-filter', getFilterCssString());
+        schedulePreview();
       }
 
       function getTargetAspectRatio(naturalWidth, naturalHeight) {
@@ -684,6 +823,7 @@
       }
 
       function mountCropperForActiveItem() {
+        cropperReady = false;
         if (cropperInstance) {
           cropperInstance.destroy();
           cropperInstance = null;
@@ -696,6 +836,9 @@
           previewPlaceholder.classList.remove('d-none');
           lastCropSize = null;
           refreshOutputDimText();
+          if (resultObjectUrl) URL.revokeObjectURL(resultObjectUrl);
+          resultObjectUrl = null;
+          resultImg.removeAttribute('src');
           return;
         }
 
@@ -729,6 +872,7 @@
             if (item.savedCropData) {
               cropperInstance.setData(item.savedCropData);
             }
+            cropperReady = true;
             updatePreviewFilter();
           },
           crop(event) {
@@ -925,6 +1069,8 @@
       }
 
       function renderQueue() {
+        batchResizeNote.classList.toggle('d-none', editState.resizeMode === 'original' || queueItems.length < 2);
+        downloadCurrentBtn.textContent = queueItems.length > 1 ? '지금 보고 있는 사진만 다운로드 (JPG)' : '이 사진 다운로드 (JPG)';
         if (queueItems.length === 0) {
           queueWrap.classList.add('d-none');
           return;
@@ -1138,6 +1284,33 @@
       qualityRange.addEventListener('input', () => {
         editState.quality = Number(qualityRange.value);
         qualityVal.textContent = `${editState.quality}%`;
+        schedulePreview();
+      });
+
+      // 현재 사진만 바로 다운로드 (결과 미리보기와 동일한 결과물)
+      downloadCurrentBtn.addEventListener('click', () => {
+        showAlert('');
+        if (enableExifCheck.checked && !window.piexif) {
+          showAlert('EXIF 라이브러리(piexifjs)를 불러오지 못했습니다. 네트워크를 확인해주세요.');
+          return;
+        }
+        let out = null;
+        try {
+          out = buildCurrentOutput();
+        } catch (err) {
+          console.error(err);
+        }
+        if (!out) {
+          showAlert('결과 이미지를 만들지 못했습니다. 잠시 후 다시 시도해주세요.');
+          return;
+        }
+        triggerDownload(new Blob([out.bytes], { type: 'image/jpeg' }), out.name);
+        const item = queueItems[previewIndex];
+        if (item) {
+          item.statusText = '완료 ✓';
+          item.statusClass = 'text-success';
+          renderQueue();
+        }
       });
 
       resetEditBtn.addEventListener('click', () => {
@@ -1293,17 +1466,8 @@
               croppedCanvas = await renderOffscreenItemCanvas(item);
             }
 
-            let jpegDataUrl = buildFinalJpegDataUrl(croppedCanvas);
-            const dateObj = getTargetDate(item.file);
-
-            if (enableExifCheck.checked) {
-              const exifBytes = buildCameraExifBytes(dateObj);
-              jpegDataUrl = window.piexif.insert(exifBytes, jpegDataUrl);
-            }
-
-            const bytes = dataUrlToUint8Array(jpegDataUrl);
-            const outName = getOutputFileName(item.file, i, dateObj);
-            results.push({ name: outName, bytes });
+            const out = finalizeItemOutput(croppedCanvas, item, i);
+            results.push({ name: out.name, bytes: out.bytes });
 
             item.statusText = '완료 ✓';
             item.statusClass = 'text-success';
@@ -1321,27 +1485,12 @@
         renderQueue();
 
         if (results.length === 1) {
-          const blob = new Blob([results[0].bytes], { type: 'image/jpeg' });
-          const dlUrl = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = dlUrl;
-          a.download = results[0].name;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+          triggerDownload(new Blob([results[0].bytes], { type: 'image/jpeg' }), results[0].name);
         } else if (results.length > 1) {
           const zip = new window.JSZip();
           for (const res of results) zip.file(res.name, res.bytes);
           const zipBlob = await zip.generateAsync({ type: 'blob' });
-          const dlUrl = URL.createObjectURL(zipBlob);
-          const a = document.createElement('a');
-          a.href = dlUrl;
-          a.download = `nemo_edited_${Date.now()}.zip`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+          triggerDownload(zipBlob, `nemo_edited_${Date.now()}.zip`);
         } else {
           showAlert('변환에 성공한 이미지가 없습니다.');
         }
