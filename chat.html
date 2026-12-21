@@ -71,6 +71,14 @@
     .status-dot.on { background: var(--bs-success); box-shadow: 0 0 0 3px rgba(25, 135, 84, .25); }
     .status-dot.wait { background: var(--bs-warning); }
     .chat-input { resize: none; max-height: 8rem; }
+    /* 휴대폰 키보드가 열린 동안: 채팅 카드를 '실제로 보이는 영역'(키보드 위)에 꽉 맞춰 고정.
+       top·left·width·height 값은 아래 스크립트(fitToKeyboard)가 visualViewport 기준으로 넣습니다. */
+    body.kb-open .chat-card {
+      position: fixed;
+      z-index: 1050;
+      min-height: 0;
+      border-radius: 0;
+    }
   </style>
 </head>
 <body class="d-flex flex-column min-vh-100 bg-dark">
@@ -689,6 +697,44 @@
         msgInput.style.height = Math.min(msgInput.scrollHeight + 2, 128) + 'px';
       }
       msgInput.addEventListener('input', autoGrow);
+
+      // ── 휴대폰 키보드 대응 ────────────────────────────────
+      // 모바일 브라우저는 키보드가 올라와도 페이지 높이(vh)를 줄이지 않아 채팅 카드가 키보드에 가려지거나
+      // 헤더·카드가 어긋나 보입니다. 키보드가 열린 동안에는 카드를 visualViewport(실제로 보이는 영역)에
+      // 맞춰 고정하고, 닫히면 원래 배치로 돌려놓습니다.
+      const chatCard = document.querySelector('.chat-card');
+      const vv = window.visualViewport;
+      const isTouch = window.matchMedia('(pointer: coarse)').matches;
+      let baseW = 0, baseH = 0, kbWasOpen = false;
+      function fitToKeyboard() {
+        if (!vv || !isTouch) return;
+        // 키보드가 없을 때의 화면 높이를 기억 (화면 회전으로 폭이 바뀌면 다시 잼)
+        if (window.innerWidth !== baseW) { baseW = window.innerWidth; baseH = 0; }
+        baseH = Math.max(baseH, window.innerHeight, vv.height);
+        const kbOpen = !views.chat.classList.contains('d-none') &&
+          document.activeElement === msgInput &&
+          baseH - vv.height > 120;
+        document.body.classList.toggle('kb-open', kbOpen);
+        if (kbOpen) {
+          chatCard.style.top = vv.offsetTop + 'px';
+          chatCard.style.left = vv.offsetLeft + 'px';
+          chatCard.style.width = vv.width + 'px';
+          chatCard.style.height = vv.height + 'px';
+          if (!kbWasOpen) scrollDown();   // 막 열렸을 때 최근 메시지가 보이게
+        } else {
+          chatCard.style.top = chatCard.style.left = chatCard.style.width = chatCard.style.height = '';
+        }
+        kbWasOpen = kbOpen;
+      }
+      if (vv && isTouch) {
+        vv.addEventListener('resize', fitToKeyboard);
+        vv.addEventListener('scroll', fitToKeyboard);
+        msgInput.addEventListener('focus', fitToKeyboard);
+        // 키보드가 내려가는 동안 화면이 출렁이지 않도록 살짝 늦게 원래대로
+        msgInput.addEventListener('blur', () => setTimeout(fitToKeyboard, 50));
+        // '보내기'를 눌러도 입력창 포커스(키보드)가 유지되게: 포커스가 빠지면 배치가 바뀌어 버튼 탭이 빗나갈 수 있음
+        $('sendBtn').addEventListener('mousedown', (e) => e.preventDefault());
+      }
 
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) { state.unread = 0; document.title = baseTitle; }
