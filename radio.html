@@ -90,7 +90,7 @@
         <input type="text" id="nameInput" class="form-control mb-3" maxlength="40" placeholder="예: SBS FM">
 
         <label class="form-label small text-body-secondary mb-1" for="urlInput">스트림 주소 또는 .pls 주소</label>
-        <textarea id="urlInput" class="form-control font-monospace small mb-1" rows="2" spellcheck="false" autocapitalize="off" placeholder="http://서버:포트/stream  또는  http://…/sbsfm.pls"></textarea>
+        <textarea id="urlInput" class="form-control font-monospace small mb-1" rows="2" spellcheck="false" autocapitalize="off" placeholder="https://…/stream.m3u8  또는  http://…/radio.pls"></textarea>
         <div class="form-text mb-3">
           .pls 파일 내용을 그대로 붙여 넣어도 <code>File1=</code> 뒤의 스트림 주소만 뽑아 저장합니다. 스트림은 MP3/AAC(또는 HLS .m3u8)여야 합니다.
         </div>
@@ -112,6 +112,7 @@
         <ul class="small text-body-secondary mb-0">
           <li><strong class="text-body">스피커로 듣기</strong>: 오른쪽 위 캐스트 버튼으로 구글 홈 스피커를 고른 뒤 [재생]을 누르면 스피커에서 재생됩니다. 재생 중에 스피커를 고르면 바로 스피커로 넘어갑니다.</li>
           <li><strong class="text-body">캐스트 조건</strong>: PC·안드로이드의 크롬에서, https 주소로 연 페이지에서만 됩니다. 아이폰·카카오톡 등 앱 안 브라우저에서는 이 기기 재생만 됩니다.</li>
+          <li><strong class="text-body">SBS 라디오</strong>: 기본 방송(파워FM·러브FM)은 [재생]을 누를 때마다 SBS 서버에서 새 스트림 주소를 받아 오므로 주소가 만료되지 않습니다. 다른 SBS 채널은 주소의 <code>powerpc/powerfm</code> 부분만 바꿔 추가할 수 있습니다.</li>
           <li><strong class="text-body">.pls 주소</strong>: https 페이지에서는 http로 된 .pls 파일을 불러올 수 없습니다(혼합 콘텐츠 차단). 이때는 .pls 내용의 <code>File1=</code> 뒤 주소를 직접 넣어 저장하세요.</li>
           <li><strong class="text-body">http 스트림</strong>: 스피커는 스트림 주소에 직접 접속하므로 캐스트는 되는 경우가 많지만, https 페이지의 브라우저 재생은 크롬이 http 오디오를 막아 안 될 수 있습니다.</li>
           <li><strong class="text-body">저장</strong>: 방송 이름과 주소는 이 기기 브라우저에만 저장되며 서버로 보내지 않습니다.</li>
@@ -133,16 +134,23 @@
 
       // ===== 저장소 (이 기기 localStorage에만 저장) =====
       const STORE_KEY = 'nemo.radio.v1';
+      // SBS 라디오: 재생할 때마다 아래 주소에서 새 토큰이 붙은 m3u8 주소를 받아 옴 (https·CORS 허용)
+      const SBS_API = (ch) => `https://apis.sbs.co.kr/play-api/1.0/livestream/${ch}?protocol=hls&ssl=Y`;
       const DEFAULT_STATIONS = [
-        { name: 'SBS FM', url: 'http://serpent0.duckdns.org:8088/sbsfm.pls' }
+        { name: 'SBS 파워FM', url: SBS_API('powerpc/powerfm') },
+        { name: 'SBS 러브FM', url: SBS_API('lovepc/lovefm') }
       ];
+      // 예전 기본값(http .pls, https 페이지에서 못 읽음)은 SBS 파워FM 주소로 바꿔 줌
+      const OLD_DEFAULT_URL = 'http://serpent0.duckdns.org:8088/sbsfm.pls';
 
       function readStore() {
         try {
           const data = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
           if (data && Array.isArray(data.stations)) {
             return {
-              stations: data.stations.filter((s) => s && typeof s.url === 'string'),
+              stations: data.stations
+                .filter((s) => s && typeof s.url === 'string')
+                .map((s) => (s.url === OLD_DEFAULT_URL ? DEFAULT_STATIONS[0] : s)),
               selected: Number(data.selected) || 0,
               volume: typeof data.volume === 'number' ? data.volume : 80
             };
@@ -225,8 +233,25 @@
         return location.protocol === 'https:' && /^http:\/\//i.test(url);
       }
 
-      // .pls/.m3u 주소면 받아서 스트림 주소로 바꾸고, 아니면 그대로 돌려줌
+      // 스트림 주소를 알려 주는 주소(응답이 주소 한 줄) — 정해진 곳만 허용
+      // (주소만 보고 아무 데나 받아 보면 확장자 없는 MP3 스트림을 끝없이 내려받을 수 있음)
+      const isAddressApi = (url) => /^https:\/\/apis\.sbs\.co\.kr\/play-api\//i.test(url);
+
+      // .pls/.m3u·주소 API면 받아서 스트림 주소로 바꾸고, 아니면 그대로 돌려줌
       async function resolveStream(url) {
+        if (isAddressApi(url)) {
+          let text;
+          try {
+            const res = await fetch(url, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            text = (await res.text()).trim();
+          } catch (e) {
+            throw new Error(`방송사 서버에서 스트림 주소를 받지 못했습니다 (${e.message}). 잠시 뒤 다시 시도하세요.`);
+          }
+          const stream = /^https?:\/\/\S+$/i.test(text) ? text : parsePlaylist(text);
+          if (!stream) throw new Error('방송사 서버의 응답에서 스트림 주소를 찾지 못했습니다. 주소 형식이 바뀌었을 수 있습니다.');
+          return stream;
+        }
         if (!isPlsUrl(url) && !isM3uUrl(url)) return url;
         if (isHttpOnHttps(url)) {
           throw new Error('https 페이지에서는 http .pls 파일을 불러올 수 없습니다(혼합 콘텐츠 차단). [방송 주소 관리]에 .pls 안의 File1= 뒤 스트림 주소를 직접 넣어 저장하세요.');
@@ -517,7 +542,9 @@
           return;
         }
         if (!isPlsUrl(url) && !isM3uUrl(url)) {
-          showEdit('.pls(또는 .m3u) 주소를 넣은 뒤 눌러 주세요.', 'warning');
+          showEdit(isAddressApi(url)
+            ? 'SBS 주소는 재생할 때마다 새 스트림 주소를 받아 오므로 그대로 저장하면 됩니다.'
+            : '.pls(또는 .m3u) 주소를 넣은 뒤 눌러 주세요.', isAddressApi(url) ? 'info' : 'warning');
           return;
         }
         showEdit('재생 목록을 불러오는 중…', 'secondary');
