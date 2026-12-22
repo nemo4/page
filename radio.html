@@ -17,15 +17,10 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
 
   <style>
-    /* 구글 캐스트 버튼(SDK가 그리는 아이콘)은 크기·색만 지정 */
-    google-cast-launcher {
-      display: inline-block;
-      width: 32px;
-      height: 32px;
-      cursor: pointer;
-      --disconnected-color: #dee2e6;
-      --connected-color: #6ea8fe;
-    }
+    /* 캐스트 버튼: SDK 기본 버튼(google-cast-launcher)은 기기 검색 상태에 따라
+       스스로 숨어 모바일 크롬에서 안 보이는 경우가 있어 직접 만든 버튼을 항상 보여 줌 */
+    #castBtn svg { width: 22px; height: 22px; display: block; }
+    #castBtn.connected { color: #6ea8fe; border-color: #6ea8fe; }
   </style>
 </head>
 <body class="d-flex flex-column min-vh-100 bg-dark">
@@ -48,10 +43,12 @@
       <div class="card-body p-4">
         <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
           <h2 class="h6 fw-bold mb-0" id="player-title">재생</h2>
-          <!-- 캐스트 버튼: 크롬(PC·안드로이드) + https에서만 보임 -->
+          <!-- 캐스트 버튼: 항상 보이고, 누르면 스피커 선택 창을 엶 (크롬 PC·안드로이드 + https에서만 동작) -->
           <div class="d-flex align-items-center gap-2">
-            <span id="castStateText" class="small text-body-secondary"></span>
-            <google-cast-launcher id="castLauncher" class="d-none" title="구글 홈 스피커로 보내기"></google-cast-launcher>
+            <span id="castStateText" class="small text-body-secondary">캐스트 준비 중…</span>
+            <button type="button" id="castBtn" class="btn btn-outline-secondary btn-sm px-2 py-1" title="구글 홈 스피커로 보내기" aria-label="구글 홈 스피커로 보내기">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11zm20-7H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+            </button>
           </div>
         </div>
 
@@ -183,7 +180,7 @@
       const nowName = $('nowName');
       const nowStream = $('nowStream');
       const statusAlert = $('statusAlert');
-      const castLauncher = $('castLauncher');
+      const castBtn = $('castBtn');
       const castStateText = $('castStateText');
       const nameInput = $('nameInput');
       const urlInput = $('urlInput');
@@ -589,8 +586,6 @@
           receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
           autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
         });
-        castLauncher.classList.remove('d-none');
-
         remotePlayer = new cf.RemotePlayer();
         remoteController = new cf.RemotePlayerController(remotePlayer);
 
@@ -601,7 +596,11 @@
           CONNECTING: '연결 중…',
           CONNECTED: ''
         };
-        const onCastState = () => setCastText(castStateLabels[castContext.getCastState()] || '');
+        const onCastState = () => {
+          const st = castContext.getCastState();
+          setCastText(castStateLabels[st] || '');
+          castBtn.classList.toggle('connected', st === 'CONNECTED');
+        };
         castContext.addEventListener(cf.CastContextEventType.CAST_STATE_CHANGED, onCastState);
         onCastState();
 
@@ -636,6 +635,25 @@
         });
       }
 
+      // 캐스트 버튼: SDK가 준비됐으면 스피커 선택 창(연결 중이면 연결 해제 메뉴 포함)을 열고,
+      // 아니면 왜 안 되는지 알려 줌
+      let castUnavailableMsg = '캐스트를 준비하는 중입니다. 잠시 후 다시 눌러 주세요.';
+      castBtn.addEventListener('click', () => {
+        if (!castContext) {
+          showAlert(statusAlert, castUnavailableMsg, 'warning');
+          return;
+        }
+        castContext.requestSession().catch((err) => {
+          // 사용자가 창을 닫은 경우(cancel)는 조용히 넘어감
+          if (err && err !== 'cancel' && err !== chrome.cast.ErrorCode.CANCEL) {
+            console.warn('Cast requestSession:', err);
+            if (castContext.getCastState() === 'NO_DEVICES_AVAILABLE') {
+              showAlert(statusAlert, '같은 와이파이에서 구글 홈 스피커를 찾지 못했습니다.', 'warning');
+            }
+          }
+        });
+      });
+
       // 캐스트 SDK가 준비되면 호출됨 (SDK 스크립트보다 먼저 정의해야 함)
       window.__onGCastApiAvailable = function (isAvailable) {
         if (isAvailable && window.cast && cast.framework) {
@@ -647,6 +665,7 @@
           }
         }
         setCastText(window.isSecureContext ? '캐스트는 크롬에서만' : '캐스트는 https에서만');
+        castUnavailableMsg = '이 브라우저는 구글 캐스트를 지원하지 않습니다. 안드로이드·PC의 크롬에서 열어 주세요. (아이폰·인앱 브라우저는 지원 안 됨)';
       };
 
       // 캐스트는 보안 연결(https·localhost)에서만 동작하므로 그때만 SDK를 불러옴
@@ -654,10 +673,14 @@
         const sdk = document.createElement('script');
         sdk.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
         sdk.async = true;
-        sdk.onerror = () => setCastText('캐스트 불러오기 실패');
+        sdk.onerror = () => {
+          setCastText('캐스트 불러오기 실패');
+          castUnavailableMsg = '캐스트 기능을 불러오지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.';
+        };
         document.body.appendChild(sdk);
       } else {
         setCastText('캐스트는 https에서만');
+        castUnavailableMsg = '캐스트는 https 주소에서만 동작합니다.';
       }
 
       renderVolume();
