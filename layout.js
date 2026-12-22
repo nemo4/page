@@ -1,5 +1,5 @@
 /*
- * NEMO 공통 레이아웃 (index.html / link.html / qr.html / json.html / exif.html / camera.html / privacy.html 공용)
+ * NEMO 공통 레이아웃 (index.html / link.html / qr.html / json.html / chat.html / radio.html / exif.html / camera.html / privacy.html 공용)
  * - 도구 목록(TOOLS), 헤더 메뉴, 푸터, 로고 SVG 심볼은 이 파일에서만 수정합니다.
  * - 새 도구 추가: 페이지를 만들고 아래 TOOLS 배열에 한 줄만 추가하면
  *   메인 카드·헤더 메뉴·푸터에 자동으로 반영됩니다.
@@ -50,6 +50,11 @@
       id: 'qr-chat', page: 'chat.html', href: './chat.html', icon: '💬',
       name: 'QR 채팅', category: '소통', nav: true,
       desc: 'QR을 찍으면 두 기기가 바로 연결되는 1:1 채팅입니다. 가입·저장 없음.'
+    },
+    {
+      id: 'radio', page: 'radio.html', href: './radio.html', icon: '📻',
+      name: '라디오', category: '미디어', nav: true,
+      desc: '저장한 라디오 스트림을 듣거나, 크롬에서 구글 홈 스피커로 보내 재생합니다.'
     },
     {
       // 별도 저장소(nemo4/kids-game) GitHub Pages, 게임 쪽에 허브 복귀 버튼이 있어 같은 탭으로 엶
