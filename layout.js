@@ -150,19 +150,60 @@
     return '<li class="nav-item"><a ' + attrs.join(' ') + '>' + label + '</a></li>';
   }
 
+  // 지금 보고 있는 도구 (메인·개인정보 처리방침 등 도구가 아닌 페이지는 null)
+  const currentTool = TOOLS.filter(function (t) { return t.page && t.page === current; })[0] || null;
+
+  // 도구 페이지 전용: 모바일 헤더 가운데 도구 이름 + 햄버거 왼쪽 ? 버튼 (PC는 메뉴 오른쪽 끝에 ?만)
+  // 설명 내용은 페이지의 [data-page-help] 요소에서 가져오고, 없으면 TOOLS의 desc를 보여 줌
+  const TOOL_TITLE_HTML = currentTool
+    ? '<div class="nemo-tool-title text-center text-truncate fw-bold d-lg-none px-2">' + currentTool.name + '</div>'
+    : '';
+  const HELP_BTN_HTML = currentTool
+    ? '<button type="button" class="btn btn-outline-secondary rounded-circle p-0 fw-bold nemo-help-btn" style="width: 32px; height: 32px; line-height: 1;" ' +
+        'data-bs-toggle="modal" data-bs-target="#nemoHelp" aria-label="' + currentTool.name + ' 설명 보기" title="설명 보기">?</button>'
+    : '';
+  // 설명 팝업: 모바일은 화면 아래에서 올라오는 시트, PC는 가운데 팝업
+  const HELP_MODAL_HTML = currentTool
+    ? '<style>' +
+        '@media (max-width: 991.98px) {' +
+          '#nemoHelp .modal-dialog { align-items: flex-end; margin: 0 auto; padding: 0 .5rem .5rem; min-height: 100%; }' +
+          '#nemoHelp .modal-content { border-radius: 1.25rem; }' +
+          // 로고 쪽과 버튼 쪽 폭을 같게 나눠 도구 이름이 화면 정가운데에 오게 함 (로고 링크 자체는 늘리지 않음)
+          '.nemo-nav-left, .nemo-nav-right { flex: 1 1 0; min-width: max-content; }' +
+          '.nemo-nav-right { justify-content: flex-end; }' +
+          '.nemo-tool-title { flex: 0 1 auto; min-width: 0; }' +
+        '}' +
+      '</style>' +
+      '<div class="modal fade" id="nemoHelp" tabindex="-1" aria-labelledby="nemoHelpTitle" aria-hidden="true">' +
+        '<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">' +
+          '<div class="modal-content bg-body-tertiary">' +
+            '<div class="modal-header border-0 pb-0">' +
+              '<h2 class="modal-title h5 fw-bold" id="nemoHelpTitle">' + currentTool.icon + ' ' + currentTool.name + '</h2>' +
+              '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>' +
+            '</div>' +
+            '<div class="modal-body text-body-secondary" id="nemoHelpBody"><p class="mb-0">' + currentTool.desc + '</p></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    : '';
+
   const HEADER_HTML =
     LOGO_SYMBOL +
     '<header class="sticky-top border-bottom bg-body-tertiary">' +
       '<nav class="navbar navbar-expand-lg py-2">' +
         '<div class="container" style="max-width: 1060px;">' +
-          '<a href="./" class="navbar-brand d-flex align-items-center gap-2">' +
+          '<div class="nemo-nav-left">' +
+          '<a href="./" class="navbar-brand d-inline-flex align-items-center gap-2">' +
             '<svg width="32" height="32" class="rounded border" aria-hidden="true"><use href="#nemo-logo" /></svg>' +
             '<span class="lh-1">' +
               '<strong class="d-block fs-6">NEMO</strong>' +
               '<small class="text-body-secondary fs-6" style="--bs-text-opacity: .75; font-size: .7rem !important;">UTILITY HUB</small>' +
             '</span>' +
           '</a>' +
-          '<div class="d-flex align-items-center gap-2 order-lg-3">' +
+          '</div>' +
+          TOOL_TITLE_HTML +
+          '<div class="nemo-nav-right d-flex align-items-center gap-2 order-lg-3">' +
+            HELP_BTN_HTML +
             '<button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="메뉴 열기">' +
               '<span class="navbar-toggler-icon"></span>' +
             '</button>' +
@@ -172,7 +213,42 @@
           '</div>' +
         '</div>' +
       '</nav>' +
-    '</header>';
+    '</header>' +
+    HELP_MODAL_HTML;
+
+  // 페이지에 [data-page-help] 요소가 있으면 그 내용으로 설명 팝업을 채움 (문서를 다 읽은 뒤)
+  function fillHelp() {
+    const body = document.getElementById('nemoHelpBody');
+    if (!body) return;
+    const parts = document.querySelectorAll('[data-page-help]');
+    if (!parts.length) return;
+    body.innerHTML = '';
+    Array.prototype.forEach.call(parts, function (el, i) {
+      const p = document.createElement('p');
+      p.className = i === parts.length - 1 ? 'mb-0' : 'mb-2';
+      p.innerHTML = el.innerHTML;
+      body.appendChild(p);
+    });
+    // 설명 안의 같은 페이지 링크(#사용 안내 등)를 누르면 팝업을 닫고 그 위치로 이동
+    // (data-bs-dismiss를 쓰면 Bootstrap이 링크의 href를 닫을 대상으로 착각하므로 직접 닫음)
+    Array.prototype.forEach.call(body.querySelectorAll('a[href^="#"]'), function (a) {
+      a.addEventListener('click', function (e) {
+        const target = document.querySelector(a.getAttribute('href'));
+        const modalEl = document.getElementById('nemoHelp');
+        const modal = window.bootstrap && window.bootstrap.Modal.getInstance(modalEl);
+        if (!target || !modal) return;
+        e.preventDefault();
+        // 팝업이 닫혀 스크롤 잠금이 풀린 뒤에 이동 (헤더가 고정이라 그만큼 띄움)
+        modalEl.addEventListener('hidden.bs.modal', function onHidden() {
+          modalEl.removeEventListener('hidden.bs.modal', onHidden);
+          const header = document.querySelector('header');
+          const top = target.getBoundingClientRect().top + window.pageYOffset - (header ? header.offsetHeight : 0) - 12;
+          window.scrollTo(0, top);
+        });
+        modal.hide();
+      });
+    });
+  }
 
   // ===== 푸터 =====
   // 푸터 '안내' 링크: 항목 추가는 여기서
@@ -246,9 +322,10 @@
 
   // 푸터: 실행 시점엔 아직 파싱 전이므로 문서를 다 읽은 뒤 교체
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { replaceSlot('nemo-footer', FOOTER_HTML); });
+    document.addEventListener('DOMContentLoaded', function () { replaceSlot('nemo-footer', FOOTER_HTML); fillHelp(); });
   } else {
     replaceSlot('nemo-footer', FOOTER_HTML);
+    fillHelp();
   }
 
   // 모바일: 같은 페이지 안 앵커(#tools 등)를 누르면 펼쳐진 메뉴를 닫음

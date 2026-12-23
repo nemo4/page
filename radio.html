@@ -23,17 +23,6 @@
     #castBtn svg { width: 22px; height: 22px; display: block; }
     #castBtn.connected { color: #6ea8fe; border-color: #6ea8fe; }
 
-    /* ===== 페이지 제목·설명: 모바일에서는 설명을 접고 ? 버튼으로 펼침 ===== */
-    .radio-title { font-size: 1.6rem; }
-    .help-btn { width: 30px; height: 30px; padding: 0; font-weight: 700; line-height: 1; }
-    @media (min-width: 768px) {
-      .radio-title { font-size: 2.5rem; }
-    }
-    @media (max-width: 767.98px) {
-      #pageDesc .desc-box { margin-top: .75rem; padding: .85rem 1rem; text-align: left; font-size: .875rem;
-        background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: .75rem; }
-    }
-
     /* ===== 필터 칩 ===== */
     .chip { border-radius: 999px; padding: .4rem 1rem; font-size: .875rem; font-weight: 600;
       border: 1px solid var(--bs-border-color); background: transparent; color: var(--bs-body-color); }
@@ -121,25 +110,19 @@
     <symbol id="ico-stop" viewBox="0 0 24 24"><rect fill="currentColor" x="6" y="6" width="12" height="12" rx="2"/></symbol>
   </svg>
 
-  <main class="container flex-grow-1 py-3 py-md-5" style="max-width: 760px;">
-    <section class="text-center mb-3 mb-md-4">
-      <div class="d-none d-md-block"><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">RADIO</span></div>
-      <div class="d-flex align-items-center justify-content-center gap-2 mb-md-2">
-        <h1 class="radio-title fw-bold mb-0">라디오</h1>
-        <!-- 모바일 전용: 누르면 아래 설명이 펼쳐짐 (데스크톱은 설명이 항상 보여 버튼을 숨김) -->
-        <button type="button" id="helpToggle" class="btn btn-outline-secondary rounded-circle help-btn d-md-none" aria-expanded="false" aria-controls="pageDesc" aria-label="라디오 페이지 설명 보기">?</button>
-      </div>
-      <div id="pageDesc" class="collapse d-md-block">
-        <div class="desc-box mx-auto" style="max-width: 480px;">
-          <p class="text-body-secondary mb-0">
-            저장해 둔 라디오 스트림을 브라우저에서 듣거나, 캐스트 버튼으로 구글 홈 스피커를 골라 스피커에서 재생합니다.
-          </p>
-          <p class="text-body-secondary mb-0 mt-2 d-md-none">
-            카드를 누르면 바로 재생되고, 선택된 카드를 한 번 더 누르면 멈춥니다. ☆를 누르면 즐겨찾기에 들어갑니다.
-            <a href="#help-title" class="link-light">자세한 사용 안내 ↓</a>
-          </p>
-        </div>
-      </div>
+  <main class="container flex-grow-1 py-3 py-lg-5" style="max-width: 760px;">
+    <!-- 제목 영역: PC에서만 보임. 모바일은 헤더 가운데 이름과 ? 팝업(data-page-help 문단)으로 대신함 -->
+    <section class="text-center mb-4 d-none d-lg-block">
+      <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">RADIO</span></div>
+      <h1 class="display-6 fw-bold mb-2">라디오</h1>
+      <p data-page-help class="text-body-secondary mx-auto mb-0" style="max-width: 480px;">
+        저장해 둔 라디오 스트림을 브라우저에서 듣거나, 캐스트 버튼으로 구글 홈 스피커를 골라 스피커에서 재생합니다.
+      </p>
+      <!-- ? 팝업에만 보이는 추가 설명 -->
+      <p data-page-help class="d-none">
+        카드를 누르면 바로 재생되고, 선택된 카드를 한 번 더 누르면 멈춥니다. ☆를 누르면 즐겨찾기에 들어갑니다.
+        <a href="#help-title" class="link-light">자세한 사용 안내 ↓</a>
+      </p>
     </section>
 
     <!-- 방송 카드 목록 -->
@@ -760,13 +743,6 @@
           renderGrid();
         });
       });
-
-      // 모바일: 제목 옆 ? 버튼으로 설명 펼치기/접기 (데스크톱은 d-md-block으로 항상 보임)
-      $('helpToggle').addEventListener('click', (e) => {
-        const open = $('pageDesc').classList.toggle('show');
-        e.currentTarget.setAttribute('aria-expanded', String(open));
-      });
-
       // ===== 볼륨 (캐스트 중이면 스피커 볼륨) =====
       function renderVolume() {
         volumeRange.value = String(store.volume);
