@@ -63,7 +63,7 @@
     <div class="card bg-body-tertiary mb-3"><div class="card-body">
       <h2 class="h6 fw-bold">2. 내 기기에 저장되는 정보 (즐겨찾기 · 최근 사용 · 라디오 방송 목록)</h2>
       <ul class="small text-body-secondary mb-0">
-        <li><strong class="text-body">저장 내용</strong>: 메인 화면에서 ☆로 고정한 도구와 최근에 연 도구(최대 4개)의 목록, 라디오 도구에 저장한 방송 이름·스트림 주소·마지막 선택 방송·볼륨만 저장합니다. 그 밖에 이미지·입력한 주소 등은 저장하지 않습니다.</li>
+        <li><strong class="text-body">저장 내용</strong>: 메인 화면에서 ☆로 고정한 도구와 최근에 연 도구(최대 4개)의 목록, 라디오 도구에 저장한 방송 이름·스트림 주소·마지막 선택 방송·볼륨(과 기본 방송 목록 반영 여부를 나타내는 숫자)만 저장합니다. 그 밖에 이미지·입력한 주소 등은 저장하지 않습니다.</li>
         <li><strong class="text-body">저장 위치</strong>: 브라우저의 로컬 저장소(localStorage)에만 저장되며, 운영자 서버나 외부 서비스로 보내지 않습니다. 쿠키가 아니므로 접속할 때 서버로 함께 전송되지도 않습니다.</li>
         <li><strong class="text-body">삭제 방법</strong>: 메인 화면의 [기록 지우기]와 ★ 해제, 라디오 도구의 [삭제]로 지울 수 있고, 브라우저 설정에서 이 사이트 데이터를 삭제하면 모두 지워집니다.</li>
         <li><strong class="text-body">저장이 안 되는 경우</strong>: 시크릿 모드나 일부 앱 내 브라우저에서는 저장되지 않거나 창을 닫으면 사라질 수 있습니다.</li>
@@ -86,7 +86,8 @@
             <tr><td>PeerJS 중계(TURN) 서버</td><td>QR 채팅에서 두 기기가 직접 연결되지 못할 때만</td><td>암호화된 메시지가 중계됨 (서버는 내용을 볼 수 없음)</td></tr>
             <tr><td>Google Cast SDK (gstatic.com)</td><td>라디오 페이지 접속 시 (크롬·https)</td><td>캐스트 기능 스크립트 요청 시 접속 IP</td></tr>
             <tr><td>구글 홈 스피커 · Google 기본 미디어 수신기</td><td>라디오를 캐스트로 재생할 때만</td><td>방송 이름과 스트림 주소 (스피커가 방송 서버에 직접 접속)</td></tr>
-            <tr><td>SBS 라디오 서버</td><td>라디오에서 SBS 방송을 재생할 때</td><td>스트림 주소 요청·재생 시 접속 IP</td></tr>
+            <tr><td>방송사 라디오 서버 (SBS · KBS · MBC · EBS · CBS)</td><td>라디오에서 기본 방송을 재생할 때</td><td>스트림 주소 요청·재생 시 접속 IP</td></tr>
+            <tr><td>MBC 주소 중계 서버 (운영자 서버, ngrok 경유)</td><td>라디오에서 MBC 방송을 재생할 때</td><td>채널 이름(sfm 등)과 접속 IP (MBC 서버가 다른 사이트의 요청을 막아 대신 주소를 받아 옴)</td></tr>
             <tr><td>라디오 방송 서버</td><td>라디오 재생·.pls 불러오기 시</td><td>방송 서버로의 접속 IP (내가 입력한 주소의 서버)</td></tr>
             <tr><td>키즈 게임</td><td>메뉴로 이동 시</td><td>별도 사이트로 이동</td></tr>
           </tbody>
@@ -101,7 +102,7 @@
 
     <div class="card bg-body-tertiary mb-3"><div class="card-body">
       <h2 class="h6 fw-bold">5. 문의 및 변경</h2>
-      <p class="small text-body-secondary mb-0">문의는 <a href="https://github.com/nemo4/page/issues" target="_blank" rel="noopener noreferrer">GitHub 저장소 Issues ↗</a>로 받습니다. 이 방침이 바뀌면 이 페이지에 시행일과 함께 공지합니다.<br>시행일: 2026년 12월 22일 (라디오 방송 목록 저장, Google Cast 연결 안내 추가)</p>
+      <p class="small text-body-secondary mb-0">문의는 <a href="https://github.com/nemo4/page/issues" target="_blank" rel="noopener noreferrer">GitHub 저장소 Issues ↗</a>로 받습니다. 이 방침이 바뀌면 이 페이지에 시행일과 함께 공지합니다.<br>시행일: 2026년 12월 23일 (라디오 기본 방송에 KBS·MBC·EBS·CBS 서버, MBC 중계 서버 추가)</p>
     </div></div>
   </main>
 
