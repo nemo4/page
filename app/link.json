@@ -1,0 +1,31 @@
+{
+  "id": "link.html",
+  "name": "NEMO 탈출 링크",
+  "short_name": "탈출 링크",
+  "description": "카카오톡 등 인앱 브라우저 대신 기본 브라우저로 여는 링크와 QR을 만듭니다.",
+  "start_url": "../link.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#212529",
+  "theme_color": "#212529",
+  "icons": [
+    {
+      "src": "link-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "link-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "link-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

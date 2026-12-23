@@ -153,6 +153,9 @@
   // 지금 보고 있는 도구 (메인·개인정보 처리방침 등 도구가 아닌 페이지는 null)
   const currentTool = TOOLS.filter(function (t) { return t.page && t.page === current; })[0] || null;
 
+  // 앱 설치 버튼 문구: 도구 페이지는 그 도구 앱(app/<id>.json), 나머지는 허브 앱(manifest.json)으로 설치됨
+  const INSTALL_LABEL = (currentTool ? "'" + currentTool.name + "'" : 'NEMO') + ' 앱으로 설치';
+
   // 도구 페이지 전용: 모바일 헤더 가운데 도구 이름 + 햄버거 왼쪽 ? 버튼 (PC는 메뉴 오른쪽 끝에 ?만)
   // 설명 내용은 페이지의 [data-page-help] 요소에서 가져오고, 없으면 TOOLS의 desc를 보여 줌
   const TOOL_TITLE_HTML = currentTool
@@ -182,10 +185,28 @@
               '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>' +
             '</div>' +
             '<div class="modal-body text-body-secondary" id="nemoHelpBody"><p class="mb-0">' + currentTool.desc + '</p></div>' +
+            // 앱 설치 버튼: 설치할 수 있을 때만 보임 (아래 '앱 설치' 참고)
+            '<div class="modal-footer border-0 pt-0 d-none" data-nemo-install-show>' +
+              '<button type="button" class="btn btn-primary w-100" data-nemo-install>📲 ' + INSTALL_LABEL + '</button>' +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</div>'
     : '';
+
+  // 앱 설치 안내 팝업 (아이폰·앱 안 브라우저처럼 설치 창을 바로 띄울 수 없을 때)
+  const INSTALL_MODAL_HTML =
+    '<div class="modal fade" id="nemoInstall" tabindex="-1" aria-labelledby="nemoInstallTitle" aria-hidden="true">' +
+      '<div class="modal-dialog modal-dialog-centered">' +
+        '<div class="modal-content bg-body-tertiary">' +
+          '<div class="modal-header border-0 pb-0">' +
+            '<h2 class="modal-title h5 fw-bold" id="nemoInstallTitle">📲 ' + INSTALL_LABEL + '</h2>' +
+            '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>' +
+          '</div>' +
+          '<div class="modal-body text-body-secondary" id="nemoInstallBody"></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
 
   const HEADER_HTML =
     LOGO_SYMBOL +
@@ -209,12 +230,98 @@
             '</button>' +
           '</div>' +
           '<div class="collapse navbar-collapse order-lg-2" id="mainNav">' +
-            '<ul class="navbar-nav ms-lg-4 gap-lg-1">' + NAV_ITEMS.map(renderItem).join('') + '</ul>' +
+            '<ul class="navbar-nav ms-lg-4 gap-lg-1">' + NAV_ITEMS.map(renderItem).join('') +
+              // 모바일 메뉴 맨 아래 앱 설치 (PC 메뉴 줄은 자리가 없어 ? 팝업·메인 화면 버튼으로 대신함)
+              '<li class="nav-item d-lg-none d-none" data-nemo-install-show>' +
+                '<button type="button" class="nav-link text-start w-100 text-info" data-nemo-install>📲 ' + INSTALL_LABEL + '</button>' +
+              '</li>' +
+            '</ul>' +
           '</div>' +
         '</div>' +
       '</nav>' +
     '</header>' +
-    HELP_MODAL_HTML;
+    HELP_MODAL_HTML +
+    INSTALL_MODAL_HTML;
+
+  // ===== 앱 설치 =====
+  // - 안드로이드·PC 크롬/엣지/삼성 인터넷: beforeinstallprompt를 받아 두었다가 버튼을 누르면 설치 창을 띄움
+  // - 아이폰: 설치 창을 띄우는 기능이 없어 '공유 → 홈 화면에 추가' 안내를 보여 줌
+  // - 카카오톡 등 앱 안 브라우저: 설치가 안 되므로 기본 브라우저로 여는 방법을 안내
+  // - 이미 설치한 앱으로 열었으면 버튼을 숨김
+  // 버튼: [data-nemo-install]은 누르면 설치, [data-nemo-install-show]는 설치할 수 있을 때만 보임
+  const ua = navigator.userAgent;
+  const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const isInApp = /KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER\(inapp|DaumApps|everytimeApp|Whale\/.*inapp/i.test(ua);
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let installPrompt = null;
+  // 'prompt' | 'ios' | 'inapp' | null(버튼 숨김)
+  let installMode = isStandalone ? null : (isInApp ? 'inapp' : (isIOS ? 'ios' : null));
+
+  function updateInstallUI() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-nemo-install-show]'), function (el) {
+      el.classList.toggle('d-none', !installMode);
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    installPrompt = e;
+    if (!isStandalone) installMode = 'prompt';
+    updateInstallUI();
+  });
+  window.addEventListener('appinstalled', function () {
+    installPrompt = null;
+    installMode = null;
+    updateInstallUI();
+  });
+
+  function hideModal(id) {
+    const el = document.getElementById(id);
+    const m = el && window.bootstrap && window.bootstrap.Modal.getInstance(el);
+    if (m) m.hide();
+  }
+
+  function showInstallGuide() {
+    const body = document.getElementById('nemoInstallBody');
+    if (!body) return;
+    if (installMode === 'inapp') {
+      body.innerHTML =
+        '<p class="mb-2">카카오톡·인스타그램 같은 앱 안 브라우저에서는 앱을 설치할 수 없습니다.</p>' +
+        '<p class="mb-3">아래 버튼으로 기본 브라우저(크롬·사파리)에서 연 뒤, 다시 [앱으로 설치]를 눌러 주세요.</p>' +
+        '<a class="btn btn-primary w-100" href="./go.html?u=' + encodeURIComponent(location.href) + '">기본 브라우저로 열기</a>';
+    } else {
+      body.innerHTML =
+        '<ol class="mb-2 ps-3">' +
+          '<li class="mb-1">화면 아래(아이패드는 위)의 <strong class="text-body">공유 버튼</strong>(네모에 위쪽 화살표)을 누릅니다.</li>' +
+          '<li class="mb-1">목록에서 <strong class="text-body">홈 화면에 추가</strong>를 누릅니다.</li>' +
+          '<li>오른쪽 위 <strong class="text-body">추가</strong>를 누르면 홈 화면에 아이콘이 생깁니다.</li>' +
+        '</ol>' +
+        '<p class="small mb-0">아이폰은 사파리(또는 iOS 16.4 이상의 크롬)에서만 홈 화면에 추가할 수 있습니다.</p>';
+    }
+    hideModal('nemoHelp');
+    const el = document.getElementById('nemoInstall');
+    if (el && window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(el).show();
+  }
+
+  document.addEventListener('click', function (e) {
+    const btn = e.target.closest && e.target.closest('[data-nemo-install]');
+    if (!btn) return;
+    e.preventDefault();
+    // 모바일 메뉴에서 눌렀으면 펼친 메뉴를 닫음
+    const menu = document.getElementById('mainNav');
+    if (menu && menu.classList.contains('show') && window.bootstrap) window.bootstrap.Collapse.getOrCreateInstance(menu).hide();
+    if (installMode === 'prompt' && installPrompt) {
+      hideModal('nemoHelp');
+      const p = installPrompt;
+      // 설치 창은 한 번만 띄울 수 있음 → 결과와 상관없이 버튼을 숨기고, 브라우저가 다시 허락하면 다시 보임
+      installPrompt = null;
+      installMode = null;
+      updateInstallUI();
+      p.prompt();
+    } else if (installMode === 'ios' || installMode === 'inapp') {
+      showInstallGuide();
+    }
+  });
 
   // 페이지에 [data-page-help] 요소가 있으면 그 내용으로 설명 팝업을 채움 (문서를 다 읽은 뒤)
   function fillHelp() {
@@ -322,10 +429,11 @@
 
   // 푸터: 실행 시점엔 아직 파싱 전이므로 문서를 다 읽은 뒤 교체
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { replaceSlot('nemo-footer', FOOTER_HTML); fillHelp(); });
+    document.addEventListener('DOMContentLoaded', function () { replaceSlot('nemo-footer', FOOTER_HTML); fillHelp(); updateInstallUI(); });
   } else {
     replaceSlot('nemo-footer', FOOTER_HTML);
     fillHelp();
+    updateInstallUI();
   }
 
   // 모바일: 같은 페이지 안 앵커(#tools 등)를 누르면 펼쳐진 메뉴를 닫음

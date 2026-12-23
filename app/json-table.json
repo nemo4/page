@@ -1,0 +1,31 @@
+{
+  "id": "json.html",
+  "name": "NEMO JSON 표 보기",
+  "short_name": "JSON 표 보기",
+  "description": "JSON을 붙여 넣으면 표로 보여 주고, 엑셀·노션·블로그용으로 복사합니다.",
+  "start_url": "../json.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#212529",
+  "theme_color": "#212529",
+  "icons": [
+    {
+      "src": "json-table-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "json-table-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "json-table-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

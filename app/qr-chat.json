@@ -1,0 +1,31 @@
+{
+  "id": "chat.html",
+  "name": "NEMO QR 채팅",
+  "short_name": "QR 채팅",
+  "description": "QR을 찍으면 두 기기가 바로 연결되는 1:1 채팅입니다.",
+  "start_url": "../chat.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#212529",
+  "theme_color": "#212529",
+  "icons": [
+    {
+      "src": "qr-chat-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "qr-chat-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "qr-chat-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

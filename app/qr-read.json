@@ -1,0 +1,31 @@
+{
+  "id": "qr.html",
+  "name": "NEMO QR 읽기",
+  "short_name": "QR 읽기",
+  "description": "QR 코드 이미지를 올리면 안에 담긴 원본 문자열과 링크를 보여 줍니다.",
+  "start_url": "../qr.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#212529",
+  "theme_color": "#212529",
+  "icons": [
+    {
+      "src": "qr-read-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "qr-read-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "qr-read-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

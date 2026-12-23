@@ -6,9 +6,9 @@
 - **CDN 라이브러리 허용 기준:**
   - UI 스타일링은 커스텀 CSS를 최소화하기 위해 **Bootstrap 5.3 CDN**을 사용합니다.
   - 브라우저 단독으로 처리하기 복잡한 특수 기능(예: EXIF 메타데이터 파싱/삽입 `piexifjs`, ZIP 압축 `JSZip`, 지도 선택 `Leaflet`, 인터랙티브 이미지 크롭·회전 `Cropper.js`, QR 코드 생성 `qrcode-generator`, QR 코드 해석 `jsQR`, 기기 간 연결 `PeerJS`, 구글 홈 스피커 캐스트 `Google Cast Web Sender SDK`(gstatic.com, `radio.html`에서 보안 연결일 때만 로드))에 한해 검증된 경량 단일 목적 라이브러리의 CDN 연결을 허용합니다.
-- **파일 구조 유지:** 기존 페이지(`index.html`, `link.html`, `qr.html`, `json.html`, `chat.html`, `radio.html`, `go.html`, `exif.html`, `camera.html`, `openWeb.html`, `openYoutube.html`, `privacy.html`, `layout.js`, `sw.js`, `manifest.json`) 구조를 유지하며 불필요하게 파일을 분리하지 않습니다. 새 도구는 도구 하나당 페이지 하나로 추가합니다.
+- **파일 구조 유지:** 기존 페이지(`index.html`, `link.html`, `qr.html`, `json.html`, `chat.html`, `radio.html`, `go.html`, `exif.html`, `camera.html`, `openWeb.html`, `openYoutube.html`, `privacy.html`, `layout.js`, `sw.js`, `manifest.json`, 도구별 앱 파일 폴더 `app/`) 구조를 유지하며 불필요하게 파일을 분리하지 않습니다. 새 도구는 도구 하나당 페이지 하나로 추가합니다.
 - **메인 페이지(`index.html`):** 개인용 유틸리티 허브(도구 런처)입니다. 도구 기능을 직접 넣지 않고 검색·즐겨찾기·최근 사용·전체 도구 카드만 보여 줍니다. 예전 주소 호환을 위해 `?u=`/`?url=`은 `go.html`로, 공유 메뉴(Web Share Target)의 `?share_url=`/`text`/`title`은 `link.html`로 넘기는 스크립트를 유지합니다.
-- **도구 추가 방법:** 새 페이지를 만들고 `layout.js`의 `TOOLS` 배열에 한 줄(`id`, `page`, `href`, `icon`(이모지), `name`, `category`, `nav`, `desc`, 외부 사이트면 `external`)을 추가합니다. 메인 카드·헤더 메뉴(`nav: true`인 것만)·푸터 도구 목록에 자동 반영됩니다. `id`는 즐겨찾기 저장 키이므로 한 번 정하면 바꾸지 않습니다.
+- **도구 추가 방법:** 새 페이지를 만들고 `layout.js`의 `TOOLS` 배열에 한 줄(`id`, `page`, `href`, `icon`(이모지), `name`, `category`, `nav`, `desc`, 외부 사이트면 `external`)을 추가합니다. 메인 카드·헤더 메뉴(`nav: true`인 것만)·푸터 도구 목록에 자동 반영됩니다. `id`는 즐겨찾기 저장 키이므로 한 번 정하면 바꾸지 않습니다. 도구별 앱 매니페스트·아이콘도 함께 추가합니다(아래 "도구별 앱(PWA)").
 - **공통 레이아웃:** `index.html`, `link.html`, `qr.html`, `json.html`, `chat.html`, `radio.html`, `exif.html`, `camera.html`, `privacy.html`의 상단 메뉴(헤더), 푸터, 로고 SVG 심볼(`#nemo-logo`)은 `layout.js` 한 곳에서만 관리합니다. 각 페이지에는 `<body>` 바로 아래에 `<nemo-header></nemo-header>`와 `<script src="layout.js"></script>`(defer 금지), 본문 맨 아래에 `<nemo-footer></nemo-footer>`만 두고, 헤더·푸터 HTML을 페이지에 다시 복사하지 않습니다. 메뉴·푸터 도구 목록은 `TOOLS` 배열, 그 밖의 푸터 변경은 `FOOTER_HTML`·`FOOTER_INFO_ITEMS`에서 합니다.
 - **도구 페이지 제목·설명(?) 규칙:** `TOOLS`에 있는 도구 페이지는 `layout.js`가 헤더에 자동으로 도구 이름(모바일에서 가운데)과 ? 버튼(햄버거 왼쪽, PC는 메뉴 오른쪽 끝)을 넣고, ?를 누르면 설명 팝업(모바일은 아래에서 올라오는 시트)을 띄웁니다. 각 페이지 본문 맨 위 제목 영역(`<section>`)에는 `d-none d-lg-block`을 붙여 PC에서만 보이게 하고, `<main>`은 `py-3 py-lg-5`를 씁니다. 팝업 내용은 페이지의 `[data-page-help]` 요소들(제목 영역의 설명 문단 등, `d-none`이어도 됨)에서 가져오며, 없으면 `TOOLS`의 `desc`를 보여 줍니다. 제목 영역을 스크립트로 `d-none` 토글하는 페이지(`chat.html`의 `#hero`)는 반응형 클래스를 안쪽 래퍼에 둡니다.
 - **로컬 저장소:** 즐겨찾기·최근 사용 도구 목록(`nemo.hub.v1` 키)과 라디오 최근 재생 순서·볼륨(`radio.html`, `nemo.radio.v1` 키, 방송 목록 자체는 코드에 고정)만 `localStorage`에 저장합니다. 저장 항목을 늘리거나 바꾸면 `privacy.html`의 '내 기기에 저장되는 정보'도 함께 고칩니다.
@@ -20,6 +20,8 @@
 - 새 페이지에서 서비스 워커를 등록할 때는 다른 페이지와 같이 `register('./sw.js', { scope: './', updateViaCache: 'none' })`를 사용해 `sw.js` 자체도 항상 최신으로 확인되게 합니다.
 - 오프라인 지원을 위해 Cache Storage를 도입하게 되면 이 방식과 `privacy.html`의 앱 설치(PWA) 항목을 함께 다시 검토하세요.
 - `manifest.json`의 아이콘 경로(`logo.png`, `logo_192.png`)와 Web Share Target 설정이 깨지지 않도록 유지하세요.
+- **도구별 앱(PWA):** 도구 페이지는 각자 `app/<도구 id>.json` 매니페스트(시작 주소 = 그 페이지, `scope: "../"`, `id` = 페이지 파일명)와 아이콘 `app/<도구 id>-192.png`·`-512.png`(가운데 80% 안전 영역 안에 그림, maskable 겸용)를 씁니다. 페이지 `<head>`의 `<link rel="manifest">`·`apple-touch-icon`·`apple-mobile-web-app-title`이 이 파일들을 가리키므로, 그 페이지에서 설치하면 그 도구가 첫 화면인 앱이 됩니다. 메인(`index.html`)·`privacy.html`은 허브 앱(`manifest.json`)이며 Web Share Target은 허브 앱에만 둡니다. 새 도구를 추가하면 이 세 가지(매니페스트·아이콘 2개)도 함께 만듭니다.
+- **앱 설치 버튼:** `layout.js`가 `beforeinstallprompt`를 받아 `[data-nemo-install]` 버튼(? 팝업 아래, 모바일 메뉴 맨 아래, 메인 화면)을 보여 주고 누르면 설치 창을 띄웁니다. 아이폰은 "공유 → 홈 화면에 추가" 안내, 카카오톡 등 앱 안 브라우저는 `go.html`로 기본 브라우저에서 여는 안내를 보여 주며, 설치된 앱으로 열면 버튼을 숨깁니다. `[data-nemo-install-show]`는 설치할 수 있을 때만 보이는 요소입니다.
 
 ## 3. 코드 작성 및 호환성 스타일
 - 모바일 환경(카카오톡, 인스타그램 등 인앱 브라우저 우회 및 모바일 터치 제스처)에서의 동작 호환성을 최우선으로 고려하세요.
