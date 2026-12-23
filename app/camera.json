@@ -3,7 +3,7 @@
   "name": "NEMO 이미지 편집",
   "short_name": "이미지 편집",
   "description": "크기 조절·자르기·보정 후 JPG로 저장하고, 카메라 EXIF도 입힐 수 있습니다.",
-  "start_url": "../camera.html",
+  "start_url": "../camera.html?app",
   "scope": "../",
   "display": "standalone",
   "background_color": "#212529",

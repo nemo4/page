@@ -20,7 +20,7 @@
 - 새 페이지에서 서비스 워커를 등록할 때는 다른 페이지와 같이 `register('./sw.js', { scope: './', updateViaCache: 'none' })`를 사용해 `sw.js` 자체도 항상 최신으로 확인되게 합니다.
 - 오프라인 지원을 위해 Cache Storage를 도입하게 되면 이 방식과 `privacy.html`의 앱 설치(PWA) 항목을 함께 다시 검토하세요.
 - `manifest.json`의 아이콘 경로(`logo.png`, `logo_192.png`)와 Web Share Target 설정이 깨지지 않도록 유지하세요.
-- **도구별 앱(PWA):** 도구 페이지는 각자 `app/<도구 id>.json` 매니페스트(시작 주소 = 그 페이지, `scope: "../"`, `id` = 페이지 파일명)와 아이콘 `app/<도구 id>-192.png`·`-512.png`(가운데 80% 안전 영역 안에 그림, maskable 겸용)를 씁니다. 페이지 `<head>`의 `<link rel="manifest">`·`apple-touch-icon`·`apple-mobile-web-app-title`이 이 파일들을 가리키므로, 그 페이지에서 설치하면 그 도구가 첫 화면인 앱이 됩니다. 메인(`index.html`)·`privacy.html`은 허브 앱(`manifest.json`)이며 Web Share Target은 허브 앱에만 둡니다. 새 도구를 추가하면 이 세 가지(매니페스트·아이콘 2개)도 함께 만듭니다.
+- **도구별 앱(PWA):** 도구 페이지는 각자 `app/<도구 id>.json` 매니페스트(시작 주소 = 그 페이지, `scope: "../"`, `id` = 페이지 파일명)와 아이콘 `app/<도구 id>-192.png`·`-512.png`(가운데 80% 안전 영역 안에 그림, maskable 겸용)를 씁니다. 페이지 `<head>`의 `<link rel="manifest">`·`apple-touch-icon`·`apple-mobile-web-app-title`이 이 파일들을 가리키므로, 그 페이지에서 설치하면 그 도구가 첫 화면인 앱이 됩니다. 메인(`index.html`)·`privacy.html`은 허브 앱(`manifest.json`)이며 Web Share Target은 허브 앱에만 둡니다. 새 도구를 추가하면 이 세 가지(매니페스트·아이콘 2개)도 함께 만듭니다. 매니페스트 `start_url`은 `../<페이지>.html?app`이고, 설치된 도구 앱 창으로 열리면(`?app`이 있거나 같은 사이트의 이전 페이지 없이 열림) `layout.js`가 허브 헤더·푸터 대신 도구 이름과 ? 버튼만 있는 앱 상단 바를 보여 줍니다(`<html>`에 `nemo-app` 클래스). 허브 앱에서 메뉴로 들어온 도구 페이지는 지금처럼 헤더·푸터를 보여 줍니다.
 - **앱 설치 버튼:** `layout.js`가 `beforeinstallprompt`를 받아 `[data-nemo-install]` 버튼(? 팝업 아래, 모바일 메뉴 맨 아래, 메인 화면)을 보여 주고 누르면 설치 창을 띄웁니다. 아이폰은 "공유 → 홈 화면에 추가" 안내, 카카오톡 등 앱 안 브라우저는 `go.html`로 기본 브라우저에서 여는 안내를 보여 주며, 설치된 앱으로 열면 버튼을 숨깁니다. `[data-nemo-install-show]`는 설치할 수 있을 때만 보이는 요소입니다.
 
 ## 3. 코드 작성 및 호환성 스타일

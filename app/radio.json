@@ -3,7 +3,7 @@
   "name": "NEMO 라디오",
   "short_name": "라디오",
   "description": "SBS·KBS·MBC·EBS·CBS 라디오를 듣거나, 크롬에서 구글 홈 스피커로 보내 재생합니다.",
-  "start_url": "../radio.html",
+  "start_url": "../radio.html?app",
   "scope": "../",
   "display": "standalone",
   "background_color": "#212529",

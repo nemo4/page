@@ -3,7 +3,7 @@
   "name": "NEMO 메타데이터",
   "short_name": "메타데이터",
   "description": "사진에 저장된 EXIF·GPS·촬영 설정 정보를 확인합니다.",
-  "start_url": "../exif.html",
+  "start_url": "../exif.html?app",
   "scope": "../",
   "display": "standalone",
   "background_color": "#212529",

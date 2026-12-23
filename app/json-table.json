@@ -3,7 +3,7 @@
   "name": "NEMO JSON 표 보기",
   "short_name": "JSON 표 보기",
   "description": "JSON을 붙여 넣으면 표로 보여 주고, 엑셀·노션·블로그용으로 복사합니다.",
-  "start_url": "../json.html",
+  "start_url": "../json.html?app",
   "scope": "../",
   "display": "standalone",
   "background_color": "#212529",

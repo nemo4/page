@@ -208,7 +208,36 @@
       '</div>' +
     '</div>';
 
-  const HEADER_HTML =
+  // ===== 도구 앱 모드 =====
+  // 도구 페이지에서 설치한 앱(app/<도구 id>.json)으로 열었을 때는 허브 헤더·푸터 없이 별도 앱처럼 보여 줌
+  // - 설치된 앱 창(standalone)이고, 시작 주소 표시(?app)가 있거나 다른 페이지에서 넘어온 게 아닐 때
+  // - 허브 앱(NEMO)에서 메뉴로 들어온 도구 페이지는 이전 페이지(referrer)가 있으므로 지금처럼 헤더를 보여 줌
+  const isStandaloneWindow = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const cameFromSite = (function () {
+    try { return !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) { return false; }
+  })();
+  const isToolApp = !!currentTool && isStandaloneWindow && (/[?&]app(=|&|$)/.test(location.search) || !cameFromSite);
+  if (isToolApp) document.documentElement.classList.add('nemo-app');
+
+  // 도구 앱용 상단 바: 가운데 도구 이름 + 오른쪽 ? 버튼만 (로고·메뉴 없음)
+  const APP_HEADER_HTML = isToolApp
+    ? '<style>' +
+        '.nemo-app-bar { padding-top: env(safe-area-inset-top, 0px); }' +
+        '.nemo-app-bar .nemo-app-side { width: 40px; flex: 0 0 40px; }' +
+        // 설명 팝업은 화면 크기와 상관없이 아래에서 올라오는 시트
+        '#nemoHelp .modal-dialog { align-items: flex-end; margin: 0 auto; padding: 0 .5rem calc(.5rem + env(safe-area-inset-bottom, 0px)); min-height: 100%; }' +
+        '#nemoHelp .modal-content { border-radius: 1.25rem; }' +
+      '</style>' +
+      '<header class="sticky-top border-bottom bg-body-tertiary nemo-app-bar">' +
+        '<div class="container d-flex align-items-center py-2" style="max-width: 1060px; min-height: 52px;">' +
+          '<div class="nemo-app-side"></div>' +
+          '<div class="flex-grow-1 text-center text-truncate fw-bold fs-6 px-2">' + currentTool.icon + ' ' + currentTool.name + '</div>' +
+          '<div class="nemo-app-side d-flex justify-content-end">' + HELP_BTN_HTML + '</div>' +
+        '</div>' +
+      '</header>'
+    : '';
+
+  const HEADER_HTML = isToolApp ? (APP_HEADER_HTML + HELP_MODAL_HTML + INSTALL_MODAL_HTML) :
     LOGO_SYMBOL +
     '<header class="sticky-top border-bottom bg-body-tertiary">' +
       '<nav class="navbar navbar-expand-lg py-2">' +
@@ -250,7 +279,7 @@
   // - 이미 설치한 앱으로 열었으면 버튼을 숨김
   // 버튼: [data-nemo-install]은 누르면 설치, [data-nemo-install-show]는 설치할 수 있을 때만 보임
   const ua = navigator.userAgent;
-  const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const isStandalone = isStandaloneWindow;
   const isInApp = /KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER\(inapp|DaumApps|everytimeApp|Whale\/.*inapp/i.test(ua);
   const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installPrompt = null;
@@ -429,9 +458,10 @@
 
   // 푸터: 실행 시점엔 아직 파싱 전이므로 문서를 다 읽은 뒤 교체
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { replaceSlot('nemo-footer', FOOTER_HTML); fillHelp(); updateInstallUI(); });
+    document.addEventListener('DOMContentLoaded', function () { replaceSlot('nemo-footer', isToolApp ? '' : FOOTER_HTML); fillHelp(); updateInstallUI(); });
   } else {
-    replaceSlot('nemo-footer', FOOTER_HTML);
+    // 도구 앱 모드에서는 푸터를 빼고 자리표시 태그만 없앰
+    replaceSlot('nemo-footer', isToolApp ? '' : FOOTER_HTML);
     fillHelp();
     updateInstallUI();
   }
@@ -440,6 +470,7 @@
   // (Bootstrap은 defer로 로드되므로 클릭 시점에 확인)
   function bindMenuClose() {
     const menu = document.getElementById('mainNav');
+    if (!menu) return; // 도구 앱 모드에는 메뉴가 없음
     menu.addEventListener('click', function (e) {
       const link = e.target.closest('a.nav-link');
       if (!link || !menu.classList.contains('show') || !window.bootstrap) return;
