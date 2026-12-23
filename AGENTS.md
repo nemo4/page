@@ -11,7 +11,7 @@
 - **도구 추가 방법:** 새 페이지를 만들고 `layout.js`의 `TOOLS` 배열에 한 줄(`id`, `page`, `href`, `icon`(이모지), `name`, `category`, `nav`, `desc`, 외부 사이트면 `external`)을 추가합니다. 메인 카드·헤더 메뉴(`nav: true`인 것만)·푸터 도구 목록에 자동 반영됩니다. `id`는 즐겨찾기 저장 키이므로 한 번 정하면 바꾸지 않습니다.
 - **공통 레이아웃:** `index.html`, `link.html`, `qr.html`, `json.html`, `chat.html`, `radio.html`, `exif.html`, `camera.html`, `privacy.html`의 상단 메뉴(헤더), 푸터, 로고 SVG 심볼(`#nemo-logo`)은 `layout.js` 한 곳에서만 관리합니다. 각 페이지에는 `<body>` 바로 아래에 `<nemo-header></nemo-header>`와 `<script src="layout.js"></script>`(defer 금지), 본문 맨 아래에 `<nemo-footer></nemo-footer>`만 두고, 헤더·푸터 HTML을 페이지에 다시 복사하지 않습니다. 메뉴·푸터 도구 목록은 `TOOLS` 배열, 그 밖의 푸터 변경은 `FOOTER_HTML`·`FOOTER_INFO_ITEMS`에서 합니다.
 - **도구 페이지 제목·설명(?) 규칙:** `TOOLS`에 있는 도구 페이지는 `layout.js`가 헤더에 자동으로 도구 이름(모바일에서 가운데)과 ? 버튼(햄버거 왼쪽, PC는 메뉴 오른쪽 끝)을 넣고, ?를 누르면 설명 팝업(모바일은 아래에서 올라오는 시트)을 띄웁니다. 각 페이지 본문 맨 위 제목 영역(`<section>`)에는 `d-none d-lg-block`을 붙여 PC에서만 보이게 하고, `<main>`은 `py-3 py-lg-5`를 씁니다. 팝업 내용은 페이지의 `[data-page-help]` 요소들(제목 영역의 설명 문단 등, `d-none`이어도 됨)에서 가져오며, 없으면 `TOOLS`의 `desc`를 보여 줍니다. 제목 영역을 스크립트로 `d-none` 토글하는 페이지(`chat.html`의 `#hero`)는 반응형 클래스를 안쪽 래퍼에 둡니다.
-- **로컬 저장소:** 즐겨찾기·최근 사용 도구 목록(`nemo.hub.v1` 키)과 라디오 방송 목록·선택·볼륨(`radio.html`, `nemo.radio.v1` 키)만 `localStorage`에 저장합니다. 저장 항목을 늘리거나 바꾸면 `privacy.html`의 '내 기기에 저장되는 정보'도 함께 고칩니다.
+- **로컬 저장소:** 즐겨찾기·최근 사용 도구 목록(`nemo.hub.v1` 키)과 라디오 최근 재생 순서·볼륨(`radio.html`, `nemo.radio.v1` 키, 방송 목록 자체는 코드에 고정)만 `localStorage`에 저장합니다. 저장 항목을 늘리거나 바꾸면 `privacy.html`의 '내 기기에 저장되는 정보'도 함께 고칩니다.
 - **개인정보 처리방침:** `privacy.html`은 실제 동작 기준으로 작성되어 있습니다. 외부 서비스(CDN, 지도 등) 연결, 쿠키·로컬 저장소·분석 도구 사용 여부가 바뀌면 `privacy.html` 내용과 시행일을 함께 갱신하세요.
 - `go.html`은 인앱 브라우저 탈출 전용 초경량 리다이렉트 페이지이므로 외부 CDN 없이 인라인 코드로 유지합니다.
 

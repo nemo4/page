@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NEMO | 라디오</title>
-  <meta name="description" content="저장해 둔 인터넷 라디오 스트림을 브라우저에서 듣거나, 크롬에서 구글 홈 스피커(크롬캐스트)로 보내 재생합니다.">
+  <meta name="description" content="SBS·KBS·MBC·EBS·CBS 라디오를 브라우저에서 듣거나, 크롬에서 구글 홈 스피커(크롬캐스트)로 보내 재생합니다.">
 
   <!-- PWA 매니페스트 및 아이콘 설정 -->
   <link rel="manifest" href="manifest.json">
@@ -22,12 +22,6 @@
     #castBtn { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; }
     #castBtn svg { width: 22px; height: 22px; display: block; }
     #castBtn.connected { color: #6ea8fe; border-color: #6ea8fe; }
-
-    /* ===== 필터 칩 ===== */
-    .chip { border-radius: 999px; padding: .4rem 1rem; font-size: .875rem; font-weight: 600;
-      border: 1px solid var(--bs-border-color); background: transparent; color: var(--bs-body-color); }
-    .chip.active { background: #f8f9fa; border-color: #f8f9fa; color: #212529; }
-    .chip .cnt { opacity: .6; font-weight: 500; margin-left: .15rem; }
 
     /* ===== 방송 카드 (방송사별 색) ===== */
     .b-sbs { --c1: #8b5cf6; --c2: #4c1d95; }
@@ -55,10 +49,6 @@
     .st-status { margin-top: auto; padding-top: .4rem; }
     .st-status span { display: inline-flex; align-items: center; gap: .3rem; font-size: .7rem; font-weight: 700;
       background: rgba(0, 0, 0, .3); border-radius: 999px; padding: .12rem .5rem; white-space: nowrap; }
-    .st-fav { position: absolute; top: .2rem; right: .2rem; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
-      background: transparent; color: rgba(255, 255, 255, .7); font-size: 1.15rem; line-height: 1; -webkit-tap-highlight-color: transparent; }
-    .st-fav.on { color: #ffd43b; }
-    .st-fav:focus-visible { outline: 2px solid #fff; }
 
     /* 재생 중 표시용 막대 */
     .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
@@ -90,11 +80,6 @@
     #volumeRange { flex: 1 1 auto; min-width: 0; }
     #statusAlert { font-size: .8rem; }
 
-    /* ===== 방송 편집 접기 ===== */
-    #editBox > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
-    #editBox > summary::-webkit-details-marker { display: none; }
-    #editBox > summary::after { content: '▾'; color: var(--bs-secondary-color); transition: transform .15s; }
-    #editBox[open] > summary::after { transform: rotate(180deg); }
   </style>
 </head>
 <body class="d-flex flex-column min-vh-100 bg-dark">
@@ -116,11 +101,11 @@
       <div><span class="badge rounded-pill text-bg-primary bg-opacity-25 text-primary-emphasis border border-primary-subtle mb-2">RADIO</span></div>
       <h1 class="display-6 fw-bold mb-2">라디오</h1>
       <p data-page-help class="text-body-secondary mx-auto mb-0" style="max-width: 480px;">
-        저장해 둔 라디오 스트림을 브라우저에서 듣거나, 캐스트 버튼으로 구글 홈 스피커를 골라 스피커에서 재생합니다.
+        SBS·KBS·MBC·EBS·CBS 라디오를 브라우저에서 듣거나, 캐스트 버튼으로 구글 홈 스피커를 골라 스피커에서 재생합니다.
       </p>
       <!-- ? 팝업에만 보이는 추가 설명 -->
       <p data-page-help class="d-none">
-        카드를 누르면 바로 재생되고, 선택된 카드를 한 번 더 누르면 멈춥니다. ☆를 누르면 즐겨찾기에 들어갑니다.
+        카드를 누르면 바로 재생되고, 선택된 카드를 한 번 더 누르면 멈춥니다. 최근에 들은 방송이 앞에 옵니다.
         <a href="#help-title" class="link-light">자세한 사용 안내 ↓</a>
       </p>
     </section>
@@ -128,58 +113,20 @@
     <!-- 방송 카드 목록 -->
     <section class="mb-4" aria-labelledby="stations-title">
       <h2 class="visually-hidden" id="stations-title">방송 목록</h2>
-      <div class="d-flex gap-2 mb-3" role="group" aria-label="방송 목록 필터">
-        <button type="button" class="chip active" data-filter="all" aria-pressed="true">전체<span class="cnt" id="cntAll"></span></button>
-        <button type="button" class="chip" data-filter="fav" aria-pressed="false">즐겨찾기<span class="cnt" id="cntFav"></span></button>
-      </div>
       <div id="stationGrid" class="row row-cols-3 row-cols-md-4 g-2 g-md-3"></div>
-      <p id="gridEmpty" class="text-center text-body-secondary small py-4 mb-0 d-none"></p>
     </section>
-
-    <!-- 방송 편집·추가 (기본은 접혀 있음) -->
-    <details class="card bg-body-secondary shadow-sm mb-4" id="editBox">
-      <summary class="card-body px-4 py-3"><span class="h6 fw-bold mb-0" id="edit-title">방송 편집 · 추가</span></summary>
-      <div class="card-body px-4 pt-0 pb-4">
-        <div class="small text-body-secondary mb-3">선택한 방송: <strong class="text-body" id="editTarget"></strong></div>
-
-        <label class="form-label small text-body-secondary mb-1" for="nameInput">이름 <span class="text-body-tertiary">(맨 앞 단어가 방송사로 크게 보입니다)</span></label>
-        <input type="text" id="nameInput" class="form-control mb-3" maxlength="40" placeholder="예: SBS 파워FM">
-
-        <label class="form-label small text-body-secondary mb-1" for="freqInput">주파수 (선택)</label>
-        <input type="text" id="freqInput" class="form-control mb-3" maxlength="20" placeholder="예: FM 107.7">
-
-        <label class="form-label small text-body-secondary mb-1" for="urlInput">스트림 주소 또는 .pls 주소</label>
-        <textarea id="urlInput" class="form-control font-monospace small mb-1" rows="2" spellcheck="false" autocapitalize="off" placeholder="https://…/stream.m3u8  또는  http://…/radio.pls"></textarea>
-        <div class="form-text mb-3">
-          .pls 파일 내용을 그대로 붙여 넣어도 <code>File1=</code> 뒤의 스트림 주소만 뽑아 저장합니다. 스트림은 MP3/AAC(또는 HLS .m3u8)여야 합니다.
-        </div>
-
-        <div class="d-flex flex-wrap gap-2">
-          <button type="button" id="saveBtn" class="btn btn-sm btn-primary">선택한 방송에 저장</button>
-          <button type="button" id="addBtn" class="btn btn-sm btn-outline-light">새 방송으로 추가</button>
-          <button type="button" id="resolveBtn" class="btn btn-sm btn-outline-info">.pls에서 스트림 주소 가져오기</button>
-          <button type="button" id="presetBtn" class="btn btn-sm btn-outline-secondary">빠진 기본 방송 다시 넣기</button>
-          <button type="button" id="deleteBtn" class="btn btn-sm btn-outline-danger ms-auto">삭제</button>
-        </div>
-        <div id="editAlert" class="alert py-2 small d-none mb-0 mt-3" role="alert"></div>
-        <div class="small text-body-secondary mt-3">지금 재생 중인 스트림 주소</div>
-        <div id="nowStream" class="font-monospace small text-body-secondary text-break"></div>
-      </div>
-    </details>
 
     <!-- 안내 -->
     <section class="card bg-body-tertiary" aria-labelledby="help-title">
       <div class="card-body p-4">
         <h2 class="h6 fw-bold mb-2" id="help-title">사용 안내</h2>
         <ul class="small text-body-secondary mb-0">
-          <li><strong class="text-body">듣기</strong>: 방송 카드를 누르면 바로 그 방송이 재생됩니다. 선택된(테두리가 있는) 카드나 아래 플레이어의 큰 버튼을 누르면 멈춥니다. 카드의 ☆를 누르면 [즐겨찾기]에 모아 볼 수 있습니다.</li>
+          <li><strong class="text-body">듣기</strong>: 방송 카드를 누르면 바로 그 방송이 재생됩니다. 선택된(테두리가 있는) 카드나 아래 플레이어의 큰 버튼을 누르면 멈춥니다. 최근에 들은 방송 순서대로 카드가 앞에 놓입니다(페이지를 다시 열 때 반영).</li>
           <li><strong class="text-body">스피커로 듣기</strong>: 아래 플레이어의 캐스트 버튼으로 구글 홈 스피커를 고른 뒤 재생하면 스피커에서 재생됩니다. 재생 중에 스피커를 고르면 바로 스피커로 넘어갑니다.</li>
           <li><strong class="text-body">캐스트 조건</strong>: PC·안드로이드의 크롬에서, https 주소로 연 페이지에서만 됩니다. 아이폰·카카오톡 등 앱 안 브라우저에서는 이 기기 재생만 됩니다.</li>
-          <li><strong class="text-body">기본 방송</strong>: SBS(파워FM·러브FM)·KBS(1라디오·2라디오·클래식FM·쿨FM)·MBC(표준FM·FM4U·올댓뮤직)는 [재생]을 누를 때마다 방송사 서버에서 새 스트림 주소를 받아 오므로 주소가 만료되지 않습니다. EBS FM·CBS 음악FM은 만료 없는 고정 주소입니다(EBS FM은 보이는 라디오 영상 스트림이라 데이터를 더 씁니다). 지운 기본 방송은 [빠진 기본 방송 다시 넣기]로 되살릴 수 있습니다.</li>
+          <li><strong class="text-body">방송 주소</strong>: SBS(파워FM·러브FM)·KBS(1라디오·2라디오·클래식FM·쿨FM)·MBC(표준FM·FM4U·올댓뮤직)는 [재생]을 누를 때마다 방송사 서버에서 새 스트림 주소를 받아 오므로 주소가 만료되지 않습니다. EBS FM·CBS 음악FM은 만료 없는 고정 주소입니다(EBS FM은 보이는 라디오 영상 스트림이라 데이터를 더 씁니다).</li>
           <li><strong class="text-body">MBC 라디오</strong>: MBC 서버가 다른 사이트의 주소 요청(CORS)을 막아, 운영자가 둔 중계 서버를 거쳐 주소를 받습니다. 중계 서버가 꺼져 있으면 MBC만 재생되지 않습니다.</li>
-          <li><strong class="text-body">.pls 주소</strong>: https 페이지에서는 http로 된 .pls 파일을 불러올 수 없습니다(혼합 콘텐츠 차단). 이때는 .pls 내용의 <code>File1=</code> 뒤 주소를 직접 넣어 저장하세요.</li>
-          <li><strong class="text-body">http 스트림</strong>: 스피커는 스트림 주소에 직접 접속하므로 캐스트는 되는 경우가 많지만, https 페이지의 브라우저 재생은 크롬이 http 오디오를 막아 안 될 수 있습니다.</li>
-          <li><strong class="text-body">저장</strong>: 방송 이름과 주소는 이 기기 브라우저에만 저장되며 서버로 보내지 않습니다.</li>
+          <li><strong class="text-body">저장</strong>: 최근에 들은 방송 순서와 볼륨만 이 기기 브라우저에 저장되며 서버로 보내지 않습니다.</li>
         </ul>
       </div>
     </section>
@@ -251,56 +198,39 @@
         { name: 'EBS FM', url: 'https://ebsonair.ebs.co.kr/fmradiofamilypc/familypc1m/playlist.m3u8', freq: 'FM 104.5' },
         { name: 'CBS 음악FM', url: 'https://m-aac.cbs.co.kr/mweb_cbs939/_definst_/cbs939.stream/playlist.m3u8', freq: 'FM 93.9' }
       ];
-      // 예전에 저장된 기본 방송에는 freq가 없으므로 주소로 찾아 보여 줌
-      const PRESET_FREQ = new Map(DEFAULT_STATIONS.map((p) => [p.url, p.freq]));
-      const stationFreq = (s) => (s && (s.freq || PRESET_FREQ.get(s.url))) || '';
+      // 방송 목록은 위 기본 방송으로 고정 (추가·삭제·편집 기능 없음)
+      const STATIONS = DEFAULT_STATIONS;
+      const KNOWN_URLS = new Set(STATIONS.map((s) => s.url));
 
       // 이름에서 방송사(카드 굵은 글씨·색)와 채널명을 나눔: 'KBS 쿨FM (2FM)' → KBS / 쿨FM (2FM)
       const BRANDS = ['SBS', 'KBS', 'MBC', 'EBS', 'CBS'];
       function splitName(s) {
-        const name = (s.name || '').trim() || s.url.replace(/^https?:\/\//i, '').split('/')[0];
+        const name = s.name.trim();
         const brand = BRANDS.find((b) => name.toUpperCase().startsWith(b));
         if (brand) return { brand, channel: name.slice(brand.length).trim(), key: brand.toLowerCase() };
         const m = name.match(/^(\S+)\s+(.+)$/);
         return m ? { brand: m[1], channel: m[2], key: 'etc' } : { brand: name, channel: '', key: 'etc' };
       }
-      // 기본 방송 목록을 바꾸면 이 숫자를 올림 → 기존 사용자 목록에 없는 기본 방송을 한 번만 뒤에 붙여 줌
-      // (1 = SBS 2개, 2 = KBS·MBC·EBS·CBS 추가)
-      const PRESET_VERSION = 2;
-      // 예전 기본값(http .pls, https 페이지에서 못 읽음)은 SBS 파워FM 주소로 바꿔 줌
-      const OLD_DEFAULT_URL = 'http://serpent0.duckdns.org:8088/sbsfm.pls';
 
-      // 목록에 없는 기본 방송을 뒤에 붙이고, 붙인 개수를 돌려줌
-      function addMissingPresets(stations) {
-        const have = new Set(stations.map((s) => s.url));
-        const missing = DEFAULT_STATIONS.filter((p) => !have.has(p.url));
-        missing.forEach((p) => stations.push({ ...p }));
-        return missing.length;
-      }
-
+      // 저장 내용: { volume: 0~100, recent: [최근에 재생한 방송 주소, 최근 것부터] }
       function readStore() {
         try {
           const data = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-          if (data && Array.isArray(data.stations)) {
-            const loaded = {
-              stations: data.stations
-                .filter((s) => s && typeof s.url === 'string')
-                .map((s) => (s.url === OLD_DEFAULT_URL ? { ...DEFAULT_STATIONS[0] } : s)),
-              selected: Number(data.selected) || 0,
-              volume: typeof data.volume === 'number' ? data.volume : 80,
-              presetVersion: Number(data.presetVersion) || 1
-            };
-            if (loaded.presetVersion < PRESET_VERSION) {
-              addMissingPresets(loaded.stations);
-              loaded.presetVersion = PRESET_VERSION;
-              presetsUpgraded = true;
+          if (data) {
+            let recent = Array.isArray(data.recent) ? data.recent : [];
+            // 예전 형식(방송 목록 + 선택 번호)이면 마지막으로 고른 방송만 최근 재생으로 옮김
+            if (!recent.length && Array.isArray(data.stations)) {
+              const old = data.stations[Number(data.selected) || 0];
+              if (old && typeof old.url === 'string') recent = [old.url];
             }
-            return loaded;
+            return {
+              volume: typeof data.volume === 'number' ? data.volume : 80,
+              recent: recent.filter((u, i, arr) => KNOWN_URLS.has(u) && arr.indexOf(u) === i)
+            };
           }
         } catch (e) {}
-        return { stations: DEFAULT_STATIONS.map((p) => ({ ...p })), selected: 0, volume: 80, presetVersion: PRESET_VERSION };
+        return { volume: 80, recent: [] };
       }
-      let presetsUpgraded = false;
 
       function writeStore() {
         try {
@@ -313,33 +243,40 @@
       }
 
       const store = readStore();
-      if (presetsUpgraded) writeStore();
+      // 예전 형식으로 저장돼 있었으면 새 형식으로 한 번 덮어씀
+      writeStore();
+
+      // 카드 순서: 최근에 재생한 방송부터, 들은 적 없는 방송은 기본 순서대로 뒤에
+      // (페이지를 열 때 한 번만 정함 — 재생 중에 카드가 움직여 잘못 누르는 일이 없게)
+      const DISPLAY_ORDER = store.recent
+        .map((u) => STATIONS.findIndex((s) => s.url === u))
+        .concat(STATIONS.map((s, i) => i).filter((i) => !store.recent.includes(STATIONS[i].url)));
+      // 선택된 방송: 처음에는 마지막으로 들은 방송 (없으면 맨 앞)
+      let selected = DISPLAY_ORDER[0];
+
+      // 실제로 재생이 시작된 방송을 최근 재생 맨 앞에 기록
+      function recordRecent(url) {
+        if (store.recent[0] === url) return;
+        store.recent = [url].concat(store.recent.filter((u) => u !== url));
+        writeStore();
+      }
 
       // ===== 요소 =====
       const $ = (id) => document.getElementById(id);
       const audio = $('audio');
       const stationGrid = $('stationGrid');
-      const gridEmpty = $('gridEmpty');
-      const editBox = $('editBox');
       const playBtn = $('playBtn');
       const volumeRange = $('volumeRange');
       const volumeText = $('volumeText');
       const nowIcon = $('nowIcon');
       const nowName = $('nowName');
       const nowSub = $('nowSub');
-      const nowStream = $('nowStream');
       const statusAlert = $('statusAlert');
       const castBtn = $('castBtn');
       const castStateText = $('castStateText');
-      const nameInput = $('nameInput');
-      const freqInput = $('freqInput');
-      const urlInput = $('urlInput');
-      const editAlert = $('editAlert');
 
       // 현재 상태: 'stopped' | 'loading' | 'playing'
       let playState = 'stopped';
-      // 카드 목록 필터: 'all' | 'fav' (저장하지 않음)
-      let filter = 'all';
       // 재생 요청 번호: 주소를 받는 사이 다른 방송을 누르면 늦게 온 이전 응답을 버림
       let playSeq = 0;
       // 지금 재생 중인 스트림 (캐스트로 넘길 때 사용)
@@ -349,28 +286,21 @@
       let remotePlayer = null;
       let remoteController = null;
 
-      // 플레이어 안의 알림은 아래쪽 여백, 편집 칸의 알림은 위쪽 여백
-      function showAlert(el, msg, kind) {
-        const gap = el === statusAlert ? 'mb-2' : 'mb-0 mt-3';
+      // 플레이어 안의 알림 (msg가 비면 숨김)
+      function showStatus(msg, kind) {
         if (!msg) {
-          el.className = `alert py-2 small d-none ${gap}`;
-          el.textContent = '';
+          statusAlert.className = 'alert py-2 small d-none mb-2';
+          statusAlert.textContent = '';
           return;
         }
-        el.className = `alert alert-${kind || 'danger'} py-2 small ${gap}`;
-        el.textContent = msg;
+        statusAlert.className = `alert alert-${kind || 'danger'} py-2 small mb-2`;
+        statusAlert.textContent = msg;
       }
-      const showStatus = (msg, kind) => showAlert(statusAlert, msg, kind);
-      const showEdit = (msg, kind) => showAlert(editAlert, msg, kind);
+      const showAlert = (el, msg, kind) => showStatus(msg, kind);
 
       // ===== 주소 해석 =====
-      const isPlsUrl = (url) => /\.pls(\?|#|$)/i.test(url);
-      const isM3uUrl = (url) => /\.m3u(\?|#|$)/i.test(url);
-
-      // .pls 내용에서 File1= 뒤 주소, .m3u 내용에서 첫 주소 줄을 뽑음
-      function parsePlaylist(text) {
-        const pls = text.match(/^\s*File1\s*=\s*(\S+)\s*$/mi);
-        if (pls) return pls[1];
+      // 응답 텍스트에서 첫 주소 줄을 뽑음 (SBS 응답이 주소 한 줄이 아닐 때 대비)
+      function firstUrlLine(text) {
         const line = text.split(/\r?\n/).map((l) => l.trim()).find((l) => /^https?:\/\//i.test(l));
         return line || null;
       }
@@ -415,7 +345,7 @@
         }
       }
 
-      // .pls/.m3u·주소 API면 받아서 스트림 주소로 바꾸고, 아니면 그대로 돌려줌
+      // 주소 API(SBS·KBS·MBC)면 받아서 스트림 주소로 바꾸고, 아니면(EBS·CBS 고정 주소) 그대로 돌려줌
       async function resolveStream(url) {
         if (isAddressApi(url)) {
           let text;
@@ -435,31 +365,16 @@
           let stream;
           if (isKbsApi(url)) stream = parseKbs(text);
           else if (isMbcRelay(url)) stream = parseMbc(text);
-          else stream = /^https?:\/\/\S+$/i.test(text) ? text : parsePlaylist(text);
+          else stream = /^https?:\/\/\S+$/i.test(text) ? text : firstUrlLine(text);
           if (!stream) throw new Error('방송사 서버의 응답에서 스트림 주소를 찾지 못했습니다. 주소 형식이 바뀌었을 수 있습니다.');
           return stream;
         }
-        if (!isPlsUrl(url) && !isM3uUrl(url)) return url;
-        if (isHttpOnHttps(url)) {
-          throw new Error('https 페이지에서는 http .pls 파일을 불러올 수 없습니다(혼합 콘텐츠 차단). [방송 편집 · 추가]에 .pls 안의 File1= 뒤 스트림 주소를 직접 넣어 저장하세요.');
-        }
-        let text;
-        try {
-          const res = await fetch(url, { cache: 'no-store' });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          text = await res.text();
-        } catch (e) {
-          // 서버가 CORS 허용 헤더(Access-Control-Allow-Origin)를 주지 않아도 여기로 옴
-          throw new Error(`재생 목록(.pls)을 불러오지 못했습니다 (${e.message}). 서버가 꺼져 있거나 다른 사이트의 접근(CORS)을 허용하지 않습니다. 스트림 주소를 직접 넣어 저장하세요.`);
-        }
-        const stream = parsePlaylist(text);
-        if (!stream) throw new Error('재생 목록에서 File1= 스트림 주소를 찾지 못했습니다.');
-        return stream;
+        return url;
       }
 
       // ===== 화면 갱신 =====
       function currentStation() {
-        return store.stations[store.selected] || null;
+        return STATIONS[selected] || null;
       }
 
       const STATE_LABELS = { stopped: '정지됨', loading: '연결 중…', playing: '재생 중' };
@@ -468,33 +383,19 @@
         return `<svg aria-hidden="true"><use href="#${id}"></use></svg>`;
       }
 
-      // 방송 카드 목록을 다시 그림 (목록·필터·즐겨찾기가 바뀔 때)
+      // 방송 카드 목록을 그림 (페이지를 열 때 한 번, 최근 재생 순서대로)
       function renderGrid() {
-        if (store.selected >= store.stations.length) store.selected = 0;
-        const favCount = store.stations.filter((s) => s.fav).length;
-        $('cntAll').textContent = ` ${store.stations.length}`;
-        $('cntFav').textContent = ` ${favCount}`;
-        document.querySelectorAll('.chip').forEach((chip) => {
-          const on = chip.dataset.filter === filter;
-          chip.classList.toggle('active', on);
-          chip.setAttribute('aria-pressed', String(on));
-        });
-
         stationGrid.innerHTML = '';
-        const items = store.stations
-          .map((s, i) => ({ s, i }))
-          .filter(({ s }) => filter === 'all' || s.fav);
-
-        items.forEach(({ s, i }) => {
+        DISPLAY_ORDER.forEach((i) => {
+          const s = STATIONS[i];
           const { brand, channel, key } = splitName(s);
-          const freq = stationFreq(s);
           const col = document.createElement('div');
           col.className = 'col';
           const card = document.createElement('div');
           card.className = `st-card b-${key}`;
           card.dataset.index = String(i);
 
-          // 카드 본체: 누르면 선택 + 바로 재생 (이름은 사용자 입력이라 textContent로만 넣음)
+          // 카드 본체: 누르면 선택 + 바로 재생
           const main = document.createElement('button');
           main.type = 'button';
           main.className = 'st-main';
@@ -502,30 +403,13 @@
             + '<span class="st-brand"></span><span class="st-ch"></span><span class="st-freq"></span><span class="st-status"></span>';
           main.querySelector('.st-brand').textContent = brand;
           main.querySelector('.st-ch').textContent = channel;
-          main.querySelector('.st-freq').textContent = freq;
+          main.querySelector('.st-freq').textContent = s.freq;
           main.addEventListener('click', () => onCardTap(i));
 
-          // 즐겨찾기 별 (카드 본체 버튼 안에 버튼을 넣을 수 없어 따로 겹쳐 둠)
-          const fav = document.createElement('button');
-          fav.type = 'button';
-          fav.className = `st-fav${s.fav ? ' on' : ''}`;
-          fav.textContent = s.fav ? '★' : '☆';
-          fav.setAttribute('aria-pressed', String(!!s.fav));
-          fav.setAttribute('aria-label', `${s.name || brand} 즐겨찾기${s.fav ? ' 해제' : ''}`);
-          fav.addEventListener('click', () => toggleFav(i));
-
-          card.append(main, fav);
+          card.appendChild(main);
           col.appendChild(card);
           stationGrid.appendChild(col);
         });
-
-        if (store.stations.length === 0) {
-          gridEmpty.textContent = '저장된 방송이 없습니다. 아래 [방송 편집 · 추가]에서 추가하거나 기본 방송을 다시 넣으세요.';
-          editBox.open = true;
-        } else if (items.length === 0) {
-          gridEmpty.textContent = '즐겨찾기한 방송이 없습니다. 카드 오른쪽 위의 ☆를 눌러 추가하세요.';
-        }
-        gridEmpty.classList.toggle('d-none', items.length > 0);
         updateCards();
       }
 
@@ -533,13 +417,13 @@
       function updateCards() {
         stationGrid.querySelectorAll('.st-card').forEach((card) => {
           const i = Number(card.dataset.index);
-          const s = store.stations[i];
-          const selected = i === store.selected;
-          card.classList.toggle('selected', selected);
+          const s = STATIONS[i];
+          const isSelected = i === selected;
+          card.classList.toggle('selected', isSelected);
           const status = card.querySelector('.st-status');
           const main = card.querySelector('.st-main');
-          const label = `${s.name || s.url}${stationFreq(s) ? `, ${stationFreq(s)}` : ''}`;
-          if (selected) {
+          const label = `${s.name}, ${s.freq}`;
+          if (isSelected) {
             const eq = playState === 'playing' ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' : '';
             status.innerHTML = `<span>${eq}${STATE_LABELS[playState]}</span>`;
             main.setAttribute('aria-label', `${label} — 선택됨, ${STATE_LABELS[playState]}. ${playState === 'stopped' ? '누르면 재생' : '누르면 정지'}`);
@@ -552,28 +436,13 @@
         });
       }
 
-      function renderStations() {
-        renderGrid();
-        fillForm();
-        renderNow();
-      }
-
-      function fillForm() {
-        const s = currentStation();
-        nameInput.value = s ? s.name || '' : '';
-        freqInput.value = stationFreq(s);
-        urlInput.value = s ? s.url : '';
-        $('editTarget').textContent = s ? s.name || s.url : '없음 (새로 추가하세요)';
-      }
-
       function isCasting() {
         return !!(castContext && castContext.getCurrentSession());
       }
 
       function renderNow() {
         const s = currentStation();
-        nowName.textContent = s ? s.name || '이름 없는 방송' : '방송을 추가하세요';
-        nowStream.textContent = currentStream || (s ? s.url : '');
+        nowName.textContent = s ? s.name : '';
         nowIcon.className = `pl-icon b-${s ? splitName(s).key : 'etc'}`;
 
         // 둘째 줄: 주파수 · 상태 · 재생 위치(캐스트 중이면 스피커 이름)
@@ -582,7 +451,7 @@
           const device = castContext.getCurrentSession().getCastDevice();
           target = `📡 ${device && device.friendlyName ? device.friendlyName : '캐스트 스피커'}`;
         }
-        nowSub.textContent = [s ? stationFreq(s) : '', s ? STATE_LABELS[playState] : '', target].filter(Boolean).join(' · ');
+        nowSub.textContent = [s ? s.freq : '', s ? STATE_LABELS[playState] : '', target].filter(Boolean).join(' · ');
 
         const stopped = playState === 'stopped';
         playBtn.innerHTML = svgIcon(stopped ? 'ico-play' : 'ico-stop');
@@ -594,6 +463,8 @@
 
       function setState(state) {
         playState = state;
+        // 실제로 소리가 나기 시작한 방송을 최근 재생에 기록 (다음에 열 때 카드 순서에 반영)
+        if (state === 'playing' && currentStation()) recordRecent(currentStation().url);
         renderNow();
         updateMediaSession();
       }
@@ -624,9 +495,9 @@
           return 'https 페이지에서는 크롬이 http 스트림 재생을 막을 수 있습니다. 캐스트 스피커로 보내거나, https 스트림 주소를 사용하세요.';
         }
         if (contentTypeOf(stream) === 'application/x-mpegurl') {
-          return '이 브라우저는 HLS(.m3u8) 스트림을 직접 재생하지 못하거나, 주소의 토큰이 만료됐을 수 있습니다. 캐스트 스피커로 보내 보거나 새 주소를 받아 저장하세요.';
+          return '이 브라우저는 HLS(.m3u8) 스트림을 직접 재생하지 못할 수 있습니다. 다시 눌러 보거나 캐스트 스피커로 보내 보세요.';
         }
-        return '스트림을 재생하지 못했습니다. 주소가 맞는지, MP3/AAC 스트림인지 확인하세요.';
+        return '스트림을 재생하지 못했습니다. 잠시 뒤 다시 시도하세요.';
       }
 
       audio.addEventListener('playing', () => {
@@ -712,37 +583,18 @@
 
       // 카드를 누르면: 다른 방송이면 선택하고 바로 재생, 이미 선택된 방송이면 재생/정지 전환
       function onCardTap(i) {
-        if (i === store.selected && currentStation()) {
+        if (i === selected) {
           if (playState === 'stopped') play(); else stop();
           return;
         }
-        store.selected = i;
-        writeStore();
-        fillForm();
-        showEdit('');
+        selected = i;
         currentStream = null;
         // 이 기기에서 듣던 소리는 바로 끊고 새 방송으로 (캐스트 중이면 새 방송을 불러오며 바뀜)
         stopLocal();
         play();
       }
 
-      function toggleFav(i) {
-        const s = store.stations[i];
-        if (!s) return;
-        if (s.fav) delete s.fav; else s.fav = true;
-        writeStore();
-        renderGrid();
-        // 다시 그린 뒤에도 같은 별 버튼에 포커스를 두어 키보드·화면낭독기 사용이 끊기지 않게 함
-        const btn = stationGrid.querySelector(`.st-card[data-index="${i}"] .st-fav`);
-        if (btn) btn.focus();
-      }
 
-      document.querySelectorAll('.chip').forEach((chip) => {
-        chip.addEventListener('click', () => {
-          filter = chip.dataset.filter;
-          renderGrid();
-        });
-      });
       // ===== 볼륨 (캐스트 중이면 스피커 볼륨) =====
       function renderVolume() {
         volumeRange.value = String(store.volume);
@@ -759,99 +611,6 @@
         }
       });
       volumeRange.addEventListener('change', writeStore);
-
-      // ===== 방송 주소 관리 =====
-      // 입력값 정리: .pls 내용을 붙여 넣었으면 File1= 주소만 뽑음
-      function readForm() {
-        let url = urlInput.value.trim();
-        if (/File1\s*=/i.test(url) || /\r?\n/.test(url)) {
-          const parsed = parsePlaylist(url);
-          if (parsed) url = parsed;
-        }
-        const name = nameInput.value.trim();
-        const freq = freqInput.value.trim();
-        if (!/^https?:\/\/\S+$/i.test(url)) {
-          showEdit('http:// 또는 https:// 로 시작하는 주소를 넣어 주세요.');
-          return null;
-        }
-        const item = { name: name || url.replace(/^https?:\/\//i, '').split('/')[0], url };
-        if (freq) item.freq = freq;
-        return item;
-      }
-
-      function afterSave(msg) {
-        const ok = writeStore();
-        renderStations();
-        showEdit(ok ? msg : `${msg} (이 브라우저는 저장소를 쓸 수 없어 새로고침하면 사라집니다)`, ok ? 'success' : 'warning');
-      }
-
-      $('saveBtn').addEventListener('click', () => {
-        const item = readForm();
-        if (!item) return;
-        if (!currentStation()) {
-          store.stations.push(item);
-          store.selected = store.stations.length - 1;
-        } else {
-          // 즐겨찾기 표시는 그대로 유지
-          if (currentStation().fav) item.fav = true;
-          store.stations[store.selected] = item;
-        }
-        currentStream = null;
-        afterSave('저장했습니다.');
-      });
-
-      $('addBtn').addEventListener('click', () => {
-        const item = readForm();
-        if (!item) return;
-        store.stations.push(item);
-        store.selected = store.stations.length - 1;
-        currentStream = null;
-        afterSave('새 방송을 추가했습니다.');
-      });
-
-      $('deleteBtn').addEventListener('click', () => {
-        const s = currentStation();
-        if (!s) return;
-        if (!confirm(`'${s.name || s.url}' 방송을 삭제할까요?`)) return;
-        if (playState !== 'stopped') stop();
-        store.stations.splice(store.selected, 1);
-        store.selected = Math.max(0, store.selected - 1);
-        currentStream = null;
-        afterSave('삭제했습니다.');
-      });
-
-      // .pls 주소를 받아 스트림 주소로 바꿔 입력칸에 채움 (저장은 사용자가 직접)
-      $('resolveBtn').addEventListener('click', async () => {
-        const url = urlInput.value.trim();
-        if (/File1\s*=/i.test(url)) {
-          urlInput.value = parsePlaylist(url) || url;
-          showEdit('붙여 넣은 내용에서 스트림 주소를 뽑았습니다. [저장]을 눌러 저장하세요.', 'info');
-          return;
-        }
-        if (!isPlsUrl(url) && !isM3uUrl(url)) {
-          showEdit(isAddressApi(url)
-            ? 'SBS·KBS·MBC 주소는 재생할 때마다 새 스트림 주소를 받아 오므로 그대로 저장하면 됩니다.'
-            : '.pls(또는 .m3u) 주소를 넣은 뒤 눌러 주세요.', isAddressApi(url) ? 'info' : 'warning');
-          return;
-        }
-        showEdit('재생 목록을 불러오는 중…', 'secondary');
-        try {
-          urlInput.value = await resolveStream(url);
-          showEdit('스트림 주소를 가져왔습니다. [저장]을 눌러 저장하세요.', 'info');
-        } catch (e) {
-          showEdit(e.message);
-        }
-      });
-
-      // 사용자가 지운 기본 방송을 목록 뒤에 다시 붙임 (이미 있는 건 건드리지 않음)
-      $('presetBtn').addEventListener('click', () => {
-        const added = addMissingPresets(store.stations);
-        if (!added) {
-          showEdit('기본 방송이 모두 목록에 있습니다.', 'info');
-          return;
-        }
-        afterSave(`기본 방송 ${added}개를 다시 넣었습니다.`);
-      });
 
       // ===== 잠금 화면·알림창 재생 컨트롤 (안드로이드 크롬 등) =====
       function updateMediaSession() {
@@ -991,7 +750,8 @@
       fitPlayerSpace();
 
       renderVolume();
-      renderStations();
+      renderGrid();
+      renderNow();
       updateMediaSession();
     })();
   </script>

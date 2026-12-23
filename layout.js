@@ -54,7 +54,7 @@
     {
       id: 'radio', page: 'radio.html', href: './radio.html', icon: '📻',
       name: '라디오', category: '미디어', nav: true,
-      desc: '저장한 라디오 스트림을 듣거나, 크롬에서 구글 홈 스피커로 보내 재생합니다.'
+      desc: 'SBS·KBS·MBC·EBS·CBS 라디오를 듣거나, 크롬에서 구글 홈 스피커로 보내 재생합니다.'
     },
     {
       // 별도 저장소(nemo4/kids-game) GitHub Pages, 게임 쪽에 허브 복귀 버튼이 있어 같은 탭으로 엶
