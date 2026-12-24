@@ -156,10 +156,10 @@
   // 앱 설치 버튼 문구: 도구 페이지는 그 도구 앱(app/<id>.json), 나머지는 허브 앱(manifest.json)으로 설치됨
   const INSTALL_LABEL = (currentTool ? "'" + currentTool.name + "'" : 'NEMO') + ' 앱으로 설치';
 
-  // 도구 페이지 전용: 모바일 헤더 가운데 도구 이름 + 햄버거 왼쪽 ? 버튼 (PC는 메뉴 오른쪽 끝에 ?만)
+  // 도구 페이지 전용: 헤더 가운데 도구 이름 + 햄버거 왼쪽 ? 버튼 (PC·모바일 같은 모양, 도구 화면 영역을 최대한 확보)
   // 설명 내용은 페이지의 [data-page-help] 요소에서 가져오고, 없으면 TOOLS의 desc를 보여 줌
   const TOOL_TITLE_HTML = currentTool
-    ? '<div class="nemo-tool-title text-center text-truncate fw-bold d-lg-none px-2">' + currentTool.name + '</div>'
+    ? '<div class="nemo-tool-title text-center text-truncate fw-bold px-2">' + currentTool.name + '</div>'
     : '';
   const HELP_BTN_HTML = currentTool
     ? '<button type="button" class="btn btn-outline-secondary rounded-circle p-0 fw-bold nemo-help-btn" style="width: 32px; height: 32px; line-height: 1;" ' +
@@ -171,11 +171,11 @@
         '@media (max-width: 991.98px) {' +
           '#nemoHelp .modal-dialog { align-items: flex-end; margin: 0 auto; padding: 0 .5rem .5rem; min-height: 100%; }' +
           '#nemoHelp .modal-content { border-radius: 1.25rem; }' +
-          // 로고 쪽과 버튼 쪽 폭을 같게 나눠 도구 이름이 화면 정가운데에 오게 함 (로고 링크 자체는 늘리지 않음)
-          '.nemo-nav-left, .nemo-nav-right { flex: 1 1 0; min-width: max-content; }' +
-          '.nemo-nav-right { justify-content: flex-end; }' +
-          '.nemo-tool-title { flex: 0 1 auto; min-width: 0; }' +
         '}' +
+        // 로고 쪽과 버튼 쪽 폭을 같게 나눠 도구 이름이 화면 정가운데에 오게 함 (PC·모바일 공통, 로고 링크 자체는 늘리지 않음)
+        '.nemo-nav-left, .nemo-nav-right { flex: 1 1 0; min-width: max-content; }' +
+        '.nemo-nav-right { justify-content: flex-end; }' +
+        '.nemo-tool-title { flex: 0 1 auto; min-width: 0; }' +
       '</style>' +
       '<div class="modal fade" id="nemoHelp" tabindex="-1" aria-labelledby="nemoHelpTitle" aria-hidden="true">' +
         '<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">' +
@@ -240,7 +240,7 @@
   const HEADER_HTML = isToolApp ? (APP_HEADER_HTML + HELP_MODAL_HTML + INSTALL_MODAL_HTML) :
     LOGO_SYMBOL +
     '<header class="sticky-top border-bottom bg-body-tertiary">' +
-      '<nav class="navbar navbar-expand-lg py-2">' +
+      '<nav class="navbar py-2">' +
         '<div class="container" style="max-width: 1060px;">' +
           '<div class="nemo-nav-left">' +
           '<a href="./" class="navbar-brand d-inline-flex align-items-center gap-2">' +
@@ -252,16 +252,16 @@
           '</a>' +
           '</div>' +
           TOOL_TITLE_HTML +
-          '<div class="nemo-nav-right d-flex align-items-center gap-2 order-lg-3">' +
+          '<div class="nemo-nav-right d-flex align-items-center gap-2">' +
             HELP_BTN_HTML +
             '<button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="메뉴 열기">' +
               '<span class="navbar-toggler-icon"></span>' +
             '</button>' +
           '</div>' +
-          '<div class="collapse navbar-collapse order-lg-2" id="mainNav">' +
-            '<ul class="navbar-nav ms-lg-4 gap-lg-1">' + NAV_ITEMS.map(renderItem).join('') +
-              // 모바일 메뉴 맨 아래 앱 설치 (PC 메뉴 줄은 자리가 없어 ? 팝업·메인 화면 버튼으로 대신함)
-              '<li class="nav-item d-lg-none d-none" data-nemo-install-show>' +
+          '<div class="collapse navbar-collapse" id="mainNav">' +
+            '<ul class="navbar-nav pt-2">' + NAV_ITEMS.map(renderItem).join('') +
+              // 메뉴 맨 아래 앱 설치
+              '<li class="nav-item d-none" data-nemo-install-show>' +
                 '<button type="button" class="nav-link text-start w-100 text-info" data-nemo-install>📲 ' + INSTALL_LABEL + '</button>' +
               '</li>' +
             '</ul>' +
