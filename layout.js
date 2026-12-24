@@ -393,7 +393,7 @@
     { href: 'https://github.com/nemo4/page/issues', label: '문의 (GitHub)', external: true }
   ];
 
-  // 푸터 링크 한 줄 생성 (현재 페이지면 aria-current 표시)
+  // 푸터 '안내' 링크 한 개 생성 (맨 아래 줄에 가로로 놓임, 현재 페이지면 aria-current 표시)
   function renderFooterLink(item) {
     const active = item.page === current;
     const cls = item.strong ? 'link-body-emphasis fw-semibold' : 'link-secondary';
@@ -402,42 +402,28 @@
       : '';
     // 외부 링크(문의)는 새 탭으로 열어 작업 중인 페이지를 유지 (키즈 게임은 복귀 버튼이 있어 같은 탭 유지)
     const target = item.external && item.href.indexOf('github.com') !== -1 ? ' target="_blank" rel="noopener noreferrer"' : '';
-    return '<li><a class="' + cls + ' link-underline-opacity-0 link-underline-opacity-75-hover" href="' + item.href + '"' +
-      target + (active ? ' aria-current="page"' : '') + '>' + item.label + ext + '</a></li>';
+    return '<a class="' + cls + ' link-underline-opacity-0 link-underline-opacity-75-hover" href="' + item.href + '"' +
+      target + (active ? ' aria-current="page"' : '') + '>' + item.label + ext + '</a>';
   }
 
-  // 푸터 '도구' 목록은 TOOLS 전체를 그대로 사용 (헤더에 안 보이는 도구도 포함)
-  const FOOTER_TOOL_ITEMS = TOOLS.map(function (t) {
-    return { page: t.page, href: t.href, label: t.name, external: t.external };
-  });
-
+  // 푸터: 로고·소개 한 줄 + 안내 링크, 맨 아래 저작권 한 줄 (도구 목록은 헤더 메뉴·메인 화면에 있으므로 넣지 않음)
   const FOOTER_HTML =
-    '<footer class="border-top bg-body-tertiary pt-4 pb-3 text-body-secondary small">' +
+    '<style>' +
+      '.nemo-footer { position: relative; }' +
+      // 맨 위 얇은 색 띠
+      '.nemo-footer::before { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 2px;' +
+        'background: linear-gradient(90deg, #4dabf7, #b197fc, #f783ac, #ffa94d); opacity: .6; }' +
+    '</style>' +
+    '<footer class="nemo-footer bg-body-tertiary py-4 text-body-secondary small">' +
       '<div class="container" style="max-width: 1060px;">' +
-        '<div class="row g-4 mb-3">' +
-          // 소개
-          '<div class="col-12 col-md-5">' +
-            '<div class="d-flex align-items-center gap-2 mb-2">' +
-              '<svg width="28" height="28" class="rounded border" aria-hidden="true"><use href="#nemo-logo" /></svg>' +
-              '<strong class="text-body">NEMO UTILITY HUB</strong>' +
-            '</div>' +
-            '<p class="mb-0">설치·가입 없이 브라우저에서 바로 쓰는<br>개인용 유틸리티 모음입니다.</p>' +
-          '</div>' +
-          // 도구
-          '<div class="col-6 col-md-4">' +
-            '<div class="fw-semibold text-body mb-2">도구</div>' +
-            '<ul class="list-unstyled d-grid gap-1 mb-0">' + FOOTER_TOOL_ITEMS.map(renderFooterLink).join('') + '</ul>' +
-          '</div>' +
-          // 안내
-          '<div class="col-6 col-md-3">' +
-            '<div class="fw-semibold text-body mb-2">안내</div>' +
-            '<ul class="list-unstyled d-grid gap-1 mb-0">' + FOOTER_INFO_ITEMS.map(renderFooterLink).join('') + '</ul>' +
-          '</div>' +
+        '<div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 text-center text-md-start">' +
+          '<a href="./" class="d-inline-flex align-items-center gap-2 text-decoration-none text-body-secondary">' +
+            '<svg width="28" height="28" class="rounded border flex-shrink-0" aria-hidden="true"><use href="#nemo-logo" /></svg>' +
+            '<span><strong class="text-body">NEMO</strong> · 가입 없이 내 기기에서 바로 쓰는 도구 모음</span>' +
+          '</a>' +
+          '<nav class="d-flex flex-wrap justify-content-center gap-3" aria-label="안내">' + FOOTER_INFO_ITEMS.map(renderFooterLink).join('') + '</nav>' +
         '</div>' +
-        '<div class="border-top pt-3 d-flex flex-column flex-md-row justify-content-between align-items-center gap-1">' +
-          '<span>© ' + new Date().getFullYear() + ' NEMO Studio. All rights reserved.</span>' +
-          '<span class="opacity-75">Made with plain HTML · No tracking</span>' +
-        '</div>' +
+        '<div class="mt-3 text-center text-md-start opacity-75" style="font-size: .75rem;">© ' + new Date().getFullYear() + ' NEMO Studio · No tracking</div>' +
       '</div>' +
     '</footer>';
 
