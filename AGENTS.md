@@ -14,7 +14,15 @@
 - **로컬 저장소:** 즐겨찾기·최근 사용 도구 목록(`nemo.hub.v1` 키)과 라디오 최근 재생 순서·볼륨(`radio.html`, `nemo.radio.v1` 키, 방송 목록 자체는 코드에 고정)만 `localStorage`에 저장합니다. 저장 항목을 늘리거나 바꾸면 `privacy.html`의 '내 기기에 저장되는 정보'도 함께 고칩니다. 로그인 도구(`n8n.html`)만 예외로 로그인 표시(`nemo.auth.v1` 키: n8n이 발급한 토큰·이메일·이름·만료 시각)를 `sessionStorage`에 둡니다.
 - **개인정보 처리방침:** `privacy.html`은 실제 동작 기준으로 작성되어 있습니다. 외부 서비스(CDN, 지도 등) 연결, 쿠키·로컬 저장소·분석 도구 사용 여부가 바뀌면 `privacy.html` 내용과 시행일을 함께 갱신하세요.
 - `go.html`은 인앱 브라우저 탈출 전용 초경량 리다이렉트 페이지이므로 외부 CDN 없이 인라인 코드로 유지합니다.
-- **로그인 도구(`n8n.html` n8n 관리):** 로그인은 n8n 웹훅 기능을 쓰는 특정 도구에만 둡니다. 구글 로그인(클라이언트 ID는 공개 값) → 운영자 n8n 웹훅 `/webhook/nemo-login`이 구글 토큰과 허용 이메일을 확인하고 12시간짜리 JWT를 발급 → 기능 요청은 `/webhook/nemo-api/...`(예: 워크플로 목록 `/webhook/nemo-api/workflows`, 켜기·끄기 `/webhook/nemo-api/workflow-active`)에 `Authorization: Bearer` 토큰을 붙여 보냅니다. n8n 주소가 ngrok 무료 주소라 요청마다 `ngrok-skip-browser-warning` 헤더를 붙입니다. 비밀값(JWT 비밀키, 허용 목록)은 n8n에만 두고 페이지 코드에 넣지 않습니다. 앱 안 브라우저에서는 구글 로그인이 막히므로 `go.html`로 기본 브라우저 열기를 안내합니다.
+- **로그인 도구(`n8n.html` n8n 관리):** 로그인은 n8n 웹훅 기능을 쓰는 특정 도구에만 둡니다. 구글 로그인(클라이언트 ID는 공개 값) → 운영자 n8n 웹훅 `/webhook/nemo-api/auth/login`이 구글 토큰과 허용 이메일을 확인하고 12시간짜리 JWT를 발급 → 기능 요청은 아래 'NEMO API 설계 규칙'을 따르는 `/webhook/nemo-api/...` 주소(예: 워크플로 목록 `workflows/list`, 켜기·끄기 `workflows/set-active`)에 `Authorization: Bearer` 토큰을 붙여 보냅니다. n8n 주소가 ngrok 무료 주소라 요청마다 `ngrok-skip-browser-warning` 헤더를 붙입니다. 비밀값(JWT 비밀키, 허용 목록)은 n8n에만 두고 페이지 코드에 넣지 않습니다. 앱 안 브라우저에서는 구글 로그인이 막히므로 `go.html`로 기본 브라우저 열기를 안내합니다.
+- **NEMO API 설계 규칙 (n8n 웹훅으로 새 기능을 만들 때 반드시 지킬 것):**
+  - **주소:** 모두 `POST /webhook/nemo-api/<분류>/<동작>` 한 가지 모양으로 만듭니다. 분류는 명사(여러 개를 다루면 복수형, 예: `workflows`), 동작은 소문자 동사(여러 단어면 `-`로 연결)입니다. 예) `auth/login`, `workflows/list`, `workflows/set-active`, 앞으로 `workflows/run`, `notes/list`. `nemo-login`처럼 규칙 밖 주소나 `workflow-active`처럼 분류 없는 주소는 만들지 않습니다.
+  - **n8n 워크플로 이름:** `NEMO API · <한국어 설명> (<분류>/<동작>)`. 예) `NEMO API · 로그인 (auth/login)`, `NEMO API · 워크플로 목록 (workflows/list)`, `NEMO API · 워크플로 켜기·끄기 (workflows/set-active)`. 워크플로 하나에 웹훅 주소 하나를 둡니다.
+  - **태그:** 모든 NEMO API 워크플로에 `nemo-api` 태그를 붙입니다. 이 태그(또는 `nemo-`로 시작하는 웹훅 주소)가 있으면 `n8n.html`에서 🔒 보호되어 켜고 끌 수 없고, 목록 맨 아래 'NEMO API' 묶음으로 따로 보입니다. 그 밖에 페이지에서 못 바꾸게 할 워크플로에는 `nemo-protected` 태그를 붙입니다.
+  - **인증:** `auth/login`을 뺀 모든 주소는 Webhook 노드 Authentication을 `JWT Auth`(로그인이 발급한 것과 같은 자격 증명)로 둡니다. 토큰 없음·만료는 n8n이 403으로 거절하고, 페이지는 401/403을 받으면 로그아웃 후 다시 로그인하게 합니다.
+  - **요청·응답:** 요청 본문과 응답은 JSON입니다. Webhook 노드는 `Respond: Using 'Respond to Webhook' Node`, CORS(Allowed Origins)는 `https://nemo4.github.io,http://localhost:8765`입니다. 실패는 `{ "error": "<사용자에게 보여 줄 한국어 문구>" }`와 알맞은 상태 코드(잘못된 요청 400, 허용 안 됨 401, 보호·충돌 409)로 돌려주며, 페이지는 이 `error` 문구를 그대로 보여 줍니다. 403은 토큰 거절 전용이라 기능 오류에는 쓰지 않습니다.
+  - **응답에 담는 정보:** 페이지에 필요한 값만 골라 보냅니다(노드 구성·자격 증명·내부 설정은 보내지 않음). 바꾸는 동작(켜기·끄기, 실행, 삭제 등)은 페이지에서 확인창을 거치고, n8n 쪽에서도 요청 값을 검사합니다.
+  - **페이지 코드:** 주소는 페이지 스크립트 위쪽 상수(예: `WF_PATH = '/nemo-api/workflows/list'`)로만 두고, 새 기능을 추가하면 이 규칙과 `privacy.html`(서버로 보내는 정보)을 함께 갱신합니다.
 
 ## 2. PWA 및 캐시 관리 규칙 (중요)
 - `sw.js`는 자체 캐시 없이 **같은 사이트 파일을 매번 서버에 확인(`cache: 'no-cache'`)** 하는 방식입니다. GitHub Pages의 10분 캐시 때문에 푸시 직후 예전 HTML·`layout.js`가 섞이는 문제를 막기 위한 것이므로, 파일을 추가·수정해도 캐시 목록이나 버전 번호를 관리할 필요가 없습니다. 파일 주소에 `?v=` 같은 버전 번호도 붙이지 않습니다.
