@@ -1,0 +1,31 @@
+{
+  "id": "assistant.html",
+  "name": "NEMO 내 비서",
+  "short_name": "내 비서",
+  "description": "허용된 구글 계정으로 로그인해 개인 n8n 서버에 요청을 보내고 답을 받습니다.",
+  "start_url": "../assistant.html?app",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#212529",
+  "theme_color": "#212529",
+  "icons": [
+    {
+      "src": "assistant-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assistant-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assistant-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
