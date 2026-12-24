@@ -14,7 +14,7 @@
 - **로컬 저장소:** 즐겨찾기·최근 사용 도구 목록(`nemo.hub.v1` 키)과 라디오 최근 재생 순서·볼륨(`radio.html`, `nemo.radio.v1` 키, 방송 목록 자체는 코드에 고정)만 `localStorage`에 저장합니다. 저장 항목을 늘리거나 바꾸면 `privacy.html`의 '내 기기에 저장되는 정보'도 함께 고칩니다. 로그인 도구(`n8n.html`)만 예외로 로그인 표시(`nemo.auth.v1` 키: n8n이 발급한 토큰·이메일·이름·만료 시각)를 `sessionStorage`에 둡니다.
 - **개인정보 처리방침:** `privacy.html`은 실제 동작 기준으로 작성되어 있습니다. 외부 서비스(CDN, 지도 등) 연결, 쿠키·로컬 저장소·분석 도구 사용 여부가 바뀌면 `privacy.html` 내용과 시행일을 함께 갱신하세요.
 - `go.html`은 인앱 브라우저 탈출 전용 초경량 리다이렉트 페이지이므로 외부 CDN 없이 인라인 코드로 유지합니다.
-- **로그인 도구(`n8n.html` n8n 관리):** 로그인은 n8n 웹훅 기능을 쓰는 특정 도구에만 둡니다. 구글 로그인(클라이언트 ID는 공개 값) → 운영자 n8n 웹훅 `/webhook/nemo-login`이 구글 토큰과 허용 이메일을 확인하고 12시간짜리 JWT를 발급 → 기능 요청은 `/webhook/nemo-api/...`(예: 워크플로 목록 `/webhook/nemo-api/workflows`)에 `Authorization: Bearer` 토큰을 붙여 보냅니다. n8n 주소가 ngrok 무료 주소라 요청마다 `ngrok-skip-browser-warning` 헤더를 붙입니다. 비밀값(JWT 비밀키, 허용 목록)은 n8n에만 두고 페이지 코드에 넣지 않습니다. 앱 안 브라우저에서는 구글 로그인이 막히므로 `go.html`로 기본 브라우저 열기를 안내합니다.
+- **로그인 도구(`n8n.html` n8n 관리):** 로그인은 n8n 웹훅 기능을 쓰는 특정 도구에만 둡니다. 구글 로그인(클라이언트 ID는 공개 값) → 운영자 n8n 웹훅 `/webhook/nemo-login`이 구글 토큰과 허용 이메일을 확인하고 12시간짜리 JWT를 발급 → 기능 요청은 `/webhook/nemo-api/...`(예: 워크플로 목록 `/webhook/nemo-api/workflows`, 켜기·끄기 `/webhook/nemo-api/workflow-active`)에 `Authorization: Bearer` 토큰을 붙여 보냅니다. n8n 주소가 ngrok 무료 주소라 요청마다 `ngrok-skip-browser-warning` 헤더를 붙입니다. 비밀값(JWT 비밀키, 허용 목록)은 n8n에만 두고 페이지 코드에 넣지 않습니다. 앱 안 브라우저에서는 구글 로그인이 막히므로 `go.html`로 기본 브라우저 열기를 안내합니다.
 
 ## 2. PWA 및 캐시 관리 규칙 (중요)
 - `sw.js`는 자체 캐시 없이 **같은 사이트 파일을 매번 서버에 확인(`cache: 'no-cache'`)** 하는 방식입니다. GitHub Pages의 10분 캐시 때문에 푸시 직후 예전 HTML·`layout.js`가 섞이는 문제를 막기 위한 것이므로, 파일을 추가·수정해도 캐시 목록이나 버전 번호를 관리할 필요가 없습니다. 파일 주소에 `?v=` 같은 버전 번호도 붙이지 않습니다.

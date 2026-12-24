@@ -60,7 +60,7 @@
       // 로그인 필요 도구: 허용된 구글 계정만 로그인 → 개인 n8n 서버 웹훅으로 기능 제공
       id: 'n8n', page: 'n8n.html', href: './n8n.html', icon: '⚙️',
       name: 'n8n 관리', category: '관리', nav: true,
-      desc: '허용된 구글 계정으로 로그인해 개인 n8n 서버의 워크플로 목록을 확인합니다.'
+      desc: '허용된 구글 계정으로 로그인해 개인 n8n 서버의 워크플로를 확인하고 켜거나 끕니다.'
     },
     {
       // 별도 저장소(nemo4/kids-game) GitHub Pages, 게임 쪽에 허브 복귀 버튼이 있어 같은 탭으로 엶

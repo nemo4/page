@@ -20,6 +20,7 @@
   <style>
     #gBtn { min-height: 44px; }
     .wf-name { word-break: break-all; }
+    .wf-switch .form-check-input { width: 2.6em; height: 1.4em; cursor: pointer; }
   </style>
 </head>
 <body class="d-flex flex-column min-vh-100 bg-dark">
@@ -32,7 +33,7 @@
     <section class="text-center mb-4 d-none">
       <h1 class="display-6 fw-bold mb-2">n8n 관리</h1>
       <p data-page-help class="text-body-secondary mx-auto mb-0" style="max-width: 520px;">
-        허용된 구글 계정으로 로그인하면 개인 n8n 서버의 워크플로 목록(이름·켜짐 여부·최근 수정일·태그)을 확인합니다. 허용 목록에 없는 계정은 로그인되지 않습니다.
+        허용된 구글 계정으로 로그인하면 개인 n8n 서버의 워크플로 목록(이름·켜짐 여부·최근 수정일·태그)을 확인하고, 스위치로 켜기(Publish)·끄기(Unpublish)를 할 수 있습니다. NEMO 로그인·API 워크플로와 'nemo-protected' 태그가 붙은 워크플로는 🔒로 보호되어 바꿀 수 없습니다. 허용 목록에 없는 계정은 로그인되지 않습니다.
       </p>
       <p data-page-help class="text-body-secondary mx-auto mb-0 small" style="max-width: 520px;">
         로그인 정보(이메일·이름)는 구글과 이 도구의 n8n 서버로만 전달되며, 이 기기에는 브라우저를 닫으면 지워지는 로그인 표시만 남습니다.
@@ -96,6 +97,7 @@
       const N8N = 'https://dennise-radiotoxic-uninimically.ngrok-free.dev/webhook';
       const LOGIN_PATH = '/nemo-login';
       const WF_PATH = '/nemo-api/workflows';
+      const WF_ACTIVE_PATH = '/nemo-api/workflow-active'; // { id, active } → 켜기(Publish)·끄기(Unpublish)
       // 로그인 표시는 sessionStorage에만 저장 → 브라우저(탭)를 닫으면 자동 로그아웃
       const AUTH_KEY = 'nemo.auth.v1';
       // ngrok 무료 주소의 경고 페이지를 건너뛰기 위한 헤더
@@ -185,7 +187,12 @@
         }
         if (r.status === 401 || r.status === 403) { logout('인증이 거절되었습니다. 다시 로그인해 주세요.'); throw new Error('login'); }
         if (r.status === 404) throw new Error('n8n에 이 기능의 웹훅이 없거나 꺼져 있습니다.');
-        if (!r.ok) throw new Error('서버 오류 (' + r.status + ')');
+        if (!r.ok) {
+          // n8n이 보낸 안내 문구({ error })가 있으면 그대로 보여 줌 (예: 보호된 워크플로)
+          let msg = '';
+          try { msg = (await r.json()).error || ''; } catch (e) { /* JSON이 아니면 무시 */ }
+          throw new Error(msg || '서버 오류 (' + r.status + ')');
+        }
         const type = r.headers.get('content-type') || '';
         return type.includes('json') ? r.json() : r.text();
       }
@@ -233,9 +240,47 @@
           meta.className = 'small text-body-secondary';
           meta.textContent = [fmtDate(w.updatedAt) && '수정 ' + fmtDate(w.updatedAt), (w.tags || []).map((t) => '#' + t).join(' ')].filter(Boolean).join(' · ');
           body.append(name, meta);
-          item.append(dot, body);
+          // 켜기·끄기 스위치 (보호된 워크플로는 자물쇠만 표시)
+          const side = document.createElement('div');
+          side.className = 'flex-shrink-0 align-self-center';
+          if (w.protected) {
+            side.className += ' text-body-secondary small';
+            side.textContent = '🔒';
+            side.title = '보호된 워크플로 (NEMO 로그인·API 등): 여기서 바꿀 수 없음';
+          } else {
+            side.className += ' form-check form-switch wf-switch m-0';
+            const sw = document.createElement('input');
+            sw.type = 'checkbox';
+            sw.className = 'form-check-input m-0';
+            sw.role = 'switch';
+            sw.checked = !!w.active;
+            sw.setAttribute('aria-label', (w.name || '워크플로') + (w.active ? ' 끄기' : ' 켜기'));
+            sw.addEventListener('change', () => toggleWorkflow(w, sw));
+            side.appendChild(sw);
+          }
+          item.append(dot, body, side);
           list.appendChild(item);
         });
+      }
+
+      // 켜기(Publish)·끄기(Unpublish): 확인 후 n8n에 요청하고 결과로 목록 갱신
+      async function toggleWorkflow(w, sw) {
+        const next = sw.checked;
+        const label = next ? '켜기(Publish)' : '끄기(Unpublish)';
+        if (!confirm('"' + (w.name || w.id) + '" 워크플로를 ' + label + ' 할까요?')) { sw.checked = !next; return; }
+        sw.disabled = true;
+        setWfMsg(label + ' 요청 중…', 'body-secondary');
+        try {
+          const d = await callApi(WF_ACTIVE_PATH, { id: w.id, active: next });
+          w.active = d && typeof d.active === 'boolean' ? d.active : next;
+          $('wfSummary').textContent = '전체 ' + workflows.length + ' · 켜짐 ' + workflows.filter((x) => x.active).length;
+          setWfMsg('"' + (w.name || w.id) + '" ' + (w.active ? '켜짐' : '꺼짐'), 'success');
+          renderList();
+        } catch (err) {
+          sw.checked = !next;
+          sw.disabled = false;
+          if (err.message !== 'login') setWfMsg(label + ' 실패: ' + err.message);
+        }
       }
 
       async function loadWorkflows() {
