@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NEMO | 파일 업로드</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <style>
+    .drop {
+      display: block; padding: 2.5rem 1rem; text-align: center; cursor: pointer;
+      border: 2px dashed rgba(255,255,255,.25); border-radius: 1rem;
+      background: rgba(255,255,255,.04);
+      transition: border-color .15s, background .15s;
+    }
+    .drop:hover, .drop:focus-within, .drop.over {
+      border-color: #fff; background: rgba(255,255,255,.09);
+    }
+    .drop.disabled { opacity: .5; pointer-events: none; }
+    .file-item {
+      padding: .75rem 1rem; border-radius: 1rem;
+      background: rgba(255,255,255,.06);
+    }
+    .file-item .progress { height: .375rem; }
+    @media (prefers-reduced-motion: reduce) {
+      .drop, .progress-bar { transition: none; }
+    }
+  </style>
+</head>
+<body class="d-flex flex-column min-vh-100 bg-dark">
+  <nemo-header></nemo-header>
+  <script src="layout.js"></script>
+
+  <main class="container flex-grow-1 py-3" style="max-width: 760px;">
+    <h1 class="display-6 fw-bold mb-3">파일 업로드</h1>
+
+    <!-- 로그인 전 -->
+    <section id="loginBox" class="card d-none">
+      <div class="card-body text-center py-5">
+        <p class="mb-4">허용된 구글 계정으로 로그인하면 파일을 올릴 수 있습니다.</p>
+        <div id="gBtn" class="d-flex justify-content-center"></div>
+        <div id="loginMsg" class="alert alert-warning mt-4 mb-0 d-none" role="alert"></div>
+      </div>
+    </section>
+
+    <!-- 로그인 후 -->
+    <section id="uploadBox" class="d-none">
+      <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+        <span id="userName" class="text-secondary text-truncate"></span>
+        <button type="button" id="logoutBtn" class="btn btn-sm btn-outline-secondary flex-shrink-0">로그아웃</button>
+      </div>
+
+      <label class="drop mb-3" id="drop">
+        <input type="file" id="fileInput" class="visually-hidden" multiple>
+        <span class="d-block fs-5 fw-semibold">파일을 선택하세요</span>
+        <span class="text-secondary">여기로 끌어다 놓아도 됩니다 (파일당 최대 200MB)</span>
+      </label>
+
+      <div id="fileList" class="d-grid gap-2 mb-3"></div>
+      <button type="button" id="uploadBtn" class="btn btn-primary btn-lg w-100" disabled>업로드</button>
+      <div id="status" class="mt-3" role="status"></div>
+    </section>
+  </main>
+
+  <nemo-footer></nemo-footer>
+
+  <script>
+    const N8N = 'https://dennise-radiotoxic-uninimically.ngrok-free.dev/webhook';
+    const LOGIN_PATH = '/nemo-api/auth/login';
+    const UPLOAD_PATH = '/nemo-api/upload';
+    const CLIENT_ID = '105356089611-26mupglsjehr765pepd128jkj16ogv4b.apps.googleusercontent.com';
+    const AUTH_KEY = 'nemo.auth.v1'; // n8n.html과 같은 로그인 정보를 사용합니다.
+    const MAX_SIZE = 200 * 1024 * 1024;
+
+    const $ = id => document.getElementById(id);
+    const drop = $('drop'), input = $('fileInput'), list = $('fileList');
+    const btn = $('uploadBtn'), statusEl = $('status');
+    let items = [];
+    let busy = false;
+    let googleReady = false;
+
+    /* ---------- 로그인 ---------- */
+    function readAuth() {
+      try {
+        const s = JSON.parse(sessionStorage.getItem(AUTH_KEY) || 'null');
+        return s && s.token && s.exp * 1000 > Date.now() ? s : null;
+      } catch { return null; }
+    }
+
+    function showLoginMsg(text) {
+      $('loginMsg').textContent = text || '';
+      $('loginMsg').classList.toggle('d-none', !text);
+    }
+
+    function render(message) {
+      const auth = readAuth();
+      $('loginBox').classList.toggle('d-none', !!auth);
+      $('uploadBox').classList.toggle('d-none', !auth);
+      showLoginMsg(message);
+      if (auth) {
+        const name = auth.name || auth.email || '로그인됨';
+        $('userName').textContent =
+          auth.email && auth.email !== name ? `${name} (${auth.email})` : name;
+      } else if (googleReady) {
+        $('gBtn').replaceChildren();
+        google.accounts.id.renderButton($('gBtn'), {
+          theme: 'filled_blue', size: 'large', shape: 'pill',
+          text: 'signin_with', locale: 'ko'
+        });
+      }
+    }
+
+    function initGoogle() {
+      google.accounts.id.initialize({
+        client_id: CLIENT_ID, callback: onGoogle, auto_select: false
+      });
+      googleReady = true;
+      render();
+    }
+
+    async function onGoogle(res) {
+      showLoginMsg('계정을 확인하는 중…');
+      try {
+        const r = await fetch(N8N + LOGIN_PATH, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' },
+          body: JSON.stringify({ credential: res.credential })
+        });
+        if (r.status === 401) return showLoginMsg('허용되지 않은 계정입니다.');
+        if (!r.ok) throw new Error();
+        const auth = await r.json();
+        if (!auth.token) throw new Error();
+        sessionStorage.setItem(AUTH_KEY, JSON.stringify(auth));
+        render(readAuth() ? '' : '로그인 정보를 확인하지 못했습니다.');
+      } catch {
+        showLoginMsg('로그인 서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.');
+      }
+    }
+
+    function logout(message) {
+      try { sessionStorage.removeItem(AUTH_KEY); } catch {}
+      if (googleReady) google.accounts.id.disableAutoSelect();
+      render(message);
+    }
+
+    $('logoutBtn').onclick = () => {
+      items = [];
+      list.replaceChildren();
+      statusEl.textContent = '';
+      refresh();
+      logout();
+    };
+
+    /* ---------- 파일 목록 ---------- */
+    const formatSize = n =>
+      n < 1024 ? `${n} B`
+      : n < 1048576 ? `${(n / 1024).toFixed(1)} KB`
+      : `${(n / 1048576).toFixed(1)} MB`;
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      node.className = className;
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    function refresh() {
+      const count = items.filter(i => !i.done && !i.blocked).length;
+      btn.disabled = busy || count === 0;
+      btn.textContent = busy ? '업로드 중…' : count ? `${count}개 업로드` : '업로드';
+      input.disabled = busy;
+      $('logoutBtn').disabled = busy;
+      drop.classList.toggle('disabled', busy);
+      items.forEach(i => { i.removeBtn.disabled = busy; });
+    }
+
+    function setState(item, text, color) {
+      item.state.textContent = text;
+      item.state.className = `small text-${color}`;
+    }
+
+    function addFiles(files) {
+      if (busy) return;
+      statusEl.textContent = '';
+      for (const file of files) {
+        const item = { file, done: false, blocked: file.size > MAX_SIZE };
+        item.row = el('div', 'file-item');
+        const top = el('div', 'd-flex align-items-center gap-2');
+        const info = el('div', 'flex-grow-1 overflow-hidden');
+        info.append(el('div', 'text-truncate', file.name));
+        item.state = el('div', 'small text-secondary', formatSize(file.size));
+        info.append(item.state);
+        item.removeBtn = el('button', 'btn-close');
+        item.removeBtn.type = 'button';
+        item.removeBtn.setAttribute('aria-label', `${file.name} 목록에서 제거`);
+        item.removeBtn.onclick = () => {
+          items = items.filter(i => i !== item);
+          item.row.remove();
+          refresh();
+        };
+        top.append(info, item.removeBtn);
+        const progress = el('div', 'progress mt-2');
+        item.bar = el('div', 'progress-bar');
+        item.bar.style.width = '0%';
+        progress.append(item.bar);
+        item.row.append(top, progress);
+        list.append(item.row);
+        if (item.blocked) setState(item, '200MB를 넘어 올릴 수 없습니다', 'danger');
+        items.push(item);
+      }
+      refresh();
+    }
+
+    /* ---------- 업로드 ---------- */
+    function fail(message, authError = false) {
+      return Object.assign(new Error(message), { authError });
+    }
+
+    function upload(item) {
+      return new Promise((resolve, reject) => {
+        const auth = readAuth();
+        if (!auth) return reject(fail('로그인이 만료되었습니다', true));
+        const xhr = new XMLHttpRequest();
+        const body = new FormData();
+        body.append('file', item.file); // n8n 워크플로우의 필드 이름과 같아야 합니다.
+        xhr.open('POST', N8N + UPLOAD_PATH);
+        xhr.setRequestHeader('Authorization', 'Bearer ' + auth.token);
+        xhr.setRequestHeader('ngrok-skip-browser-warning', '1');
+        xhr.upload.onprogress = e => {
+          if (!e.lengthComputable) return;
+          const percent = Math.round(e.loaded / e.total * 100);
+          item.bar.style.width = `${percent}%`;
+          setState(item, percent < 100 ? `${percent}%` : '서버에 저장 중…', 'info');
+        };
+        xhr.onload = () => {
+          let result = null;
+          try { result = JSON.parse(xhr.responseText); } catch {}
+          if (xhr.status >= 200 && xhr.status < 300 && result?.success) return resolve();
+          if (xhr.status === 401 || xhr.status === 403) return reject(fail('로그인이 필요합니다', true));
+          if (xhr.status === 404) return reject(fail('업로드 주소를 찾을 수 없습니다'));
+          if (xhr.status === 413) return reject(fail('서버의 파일 크기 제한을 넘었습니다'));
+          reject(fail(`저장하지 못했습니다 (${xhr.status})`));
+        };
+        xhr.onerror = () => reject(fail('서버에 연결할 수 없습니다'));
+        xhr.send(body);
+      });
+    }
+
+    btn.onclick = async () => {
+      const queue = items.filter(i => !i.done && !i.blocked);
+      let completed = 0;
+      let authLost = false;
+      busy = true;
+      statusEl.textContent = '';
+      refresh();
+      for (const item of queue) {
+        item.bar.className = 'progress-bar';
+        item.bar.style.width = '0%';
+        setState(item, '업로드 중…', 'info');
+        try {
+          await upload(item);
+          item.done = true;
+          completed++;
+          item.bar.style.width = '100%';
+          item.bar.classList.add('bg-success');
+          setState(item, `완료 · ${formatSize(item.file.size)}`, 'success');
+        } catch (err) {
+          item.bar.classList.add('bg-danger');
+          setState(item, err.message, 'danger');
+          if (err.authError) { authLost = true; break; }
+        }
+      }
+      busy = false;
+      refresh();
+      const left = queue.length - completed;
+      statusEl.className = `mt-3 text-${left ? 'warning' : 'success'}`;
+      statusEl.textContent = left
+        ? `${completed}개 완료, ${left}개 남음. 버튼을 누르면 남은 파일만 다시 올립니다.`
+        : `${completed}개 파일을 모두 올렸습니다.`;
+      if (authLost) logout('로그인이 만료되었습니다. 다시 로그인하면 이어서 올릴 수 있습니다.');
+    };
+
+    input.onchange = () => { addFiles(input.files); input.value = ''; };
+    ['dragover', 'drop'].forEach(type =>
+      window.addEventListener(type, e => e.preventDefault()));
+    drop.addEventListener('dragover', () => drop.classList.add('over'));
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => {
+      drop.classList.remove('over');
+      addFiles(e.dataTransfer.files);
+    });
+
+    render();
+  </script>
+  <script src="https://accounts.google.com/gsi/client" async
+          onload="initGoogle()"
+          onerror="showLoginMsg('구글 로그인을 불러오지 못했습니다. 새로고침해 주세요.')"></script>
+</body>
+</html>
