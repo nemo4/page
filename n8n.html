@@ -36,35 +36,23 @@
         허용된 구글 계정으로 로그인하면 개인 n8n 서버의 워크플로 목록(이름·켜짐 여부·최근 수정일·태그)을 확인하고, 스위치로 켜기(Publish)·끄기(Unpublish)를 할 수 있습니다. NEMO API 워크플로('nemo-api' 태그)와 'nemo-protected' 태그가 붙은 워크플로는 🔒로 보호되어 바꿀 수 없고, NEMO API 워크플로는 목록 맨 아래에 따로 모아 보여 줍니다. 허용 목록에 없는 계정은 로그인되지 않습니다.
       </p>
       <p data-page-help class="text-body-secondary mx-auto mb-0 small" style="max-width: 520px;">
-        로그인 정보(이메일·이름)는 구글과 이 도구의 n8n 서버로만 전달되며, 이 기기에는 브라우저를 닫으면 지워지는 로그인 표시만 남습니다.
+        로그인은 헤더의 👤 버튼으로 합니다. 로그인 정보(이메일·이름)는 구글과 이 도구의 n8n 서버로만 전달되며, 이 기기에는 토큰 만료(12시간)까지 유지되는 로그인 표시만 남습니다.
       </p>
     </section>
 
-    <!-- 카카오톡 등 앱 안 브라우저: 구글 로그인이 막혀 기본 브라우저로 열도록 안내 -->
-    <div id="inAppBox" class="alert alert-warning d-none">
-      <div class="fw-bold mb-1">기본 브라우저에서 열어 주세요</div>
-      <p class="small mb-2">카카오톡·인스타그램 같은 앱 안 브라우저에서는 구글 로그인이 막혀 있습니다.</p>
-      <a id="inAppLink" class="btn btn-warning btn-sm" href="./go.html">기본 브라우저로 열기</a>
-    </div>
-
-    <!-- 로그인 전 -->
+    <!-- 로그인 전: 로그인은 layout.js의 공용 로그인 레이어(헤더 👤 버튼과 같음) -->
     <div id="loginBox" class="card bg-body-tertiary d-none">
       <div class="card-body text-center py-5">
         <div class="fs-1 mb-2">⚙️</div>
         <h2 class="h5 fw-bold mb-2">로그인이 필요합니다</h2>
         <p class="text-body-secondary small mb-4">허용된 구글 계정만 사용할 수 있습니다.</p>
-        <div id="gBtn" class="d-flex justify-content-center"></div>
+        <button type="button" class="btn btn-primary" data-nemo-login>👤 로그인</button>
         <div id="loginMsg" class="small mt-3 d-none" role="alert"></div>
       </div>
     </div>
 
-    <!-- 로그인 후 -->
+    <!-- 로그인 후 (계정·로그아웃은 헤더 👤 버튼) -->
     <div id="appBox" class="d-none">
-      <div class="d-flex align-items-center gap-2 mb-3 small">
-        <span class="text-body-secondary text-truncate">👤 <span id="userName"></span> <span id="userEmail" class="opacity-75"></span></span>
-        <button id="logoutBtn" type="button" class="btn btn-outline-secondary btn-sm ms-auto flex-shrink-0">로그아웃</button>
-      </div>
-
       <!-- 워크플로 목록 -->
       <div class="d-flex align-items-center gap-2 mb-2">
         <h2 class="h6 fw-bold mb-0">워크플로</h2>
@@ -97,28 +85,14 @@
         });
       }
 
-      // ===== 설정: 구글 클라이언트 ID(공개 값)와 n8n 웹훅 주소 =====
-      const CLIENT_ID = '105356089611-26mupglsjehr765pepd128jkj16ogv4b.apps.googleusercontent.com';
-      const N8N = 'https://dennise-radiotoxic-uninimically.ngrok-free.dev/webhook';
+      // ===== 설정 =====
+      // 로그인·토큰·n8n 주소는 layout.js의 NEMO_AUTH가 관리 (헤더 👤 버튼 → 공용 로그인 레이어)
+      const AUTH = window.NEMO_AUTH;
       // 웹훅 주소 규칙: /webhook/nemo-api/<분류>/<동작> (AGENTS.md 'NEMO API 설계 규칙')
-      const LOGIN_PATH = '/nemo-api/auth/login';
       const WF_PATH = '/nemo-api/workflows/list';
       const WF_ACTIVE_PATH = '/nemo-api/workflows/set-active'; // { id, active } → 켜기(Publish)·끄기(Unpublish)
-      // 로그인 표시는 sessionStorage에만 저장 → 브라우저(탭)를 닫으면 자동 로그아웃
-      const AUTH_KEY = 'nemo.auth.v1';
-      // ngrok 무료 주소의 경고 페이지를 건너뛰기 위한 헤더
-      const BASE_HEADERS = { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' };
 
       const $ = (id) => document.getElementById(id);
-      const ua = navigator.userAgent || '';
-      const isInApp = /KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER\(inapp|DaumApps|everytimeApp|Whale\/.*inapp/i.test(ua);
-
-      function readAuth() {
-        try {
-          const s = JSON.parse(sessionStorage.getItem(AUTH_KEY) || 'null');
-          return s && s.token && s.exp * 1000 > Date.now() ? s : null;
-        } catch (e) { return null; }
-      }
 
       function showLoginMsg(text, kind) {
         const el = $('loginMsg');
@@ -126,79 +100,36 @@
         el.className = 'small mt-3' + (text ? ' text-' + (kind || 'danger') : ' d-none');
       }
 
-      // 화면 전환: 로그인 여부에 따라 로그인 카드 / 대화 화면
-      function render() {
-        const auth = readAuth();
-        if (isInApp && !auth) {
-          $('inAppBox').classList.remove('d-none');
-          $('inAppLink').href = './go.html?u=' + encodeURIComponent(location.href);
-        }
-        $('loginBox').classList.toggle('d-none', !!auth);
-        $('appBox').classList.toggle('d-none', !auth);
-        if (auth) {
-          $('userName').textContent = auth.name || '';
-          $('userEmail').textContent = auth.email && auth.email !== auth.name ? '(' + auth.email + ')' : '';
-          if (!workflows.length) loadWorkflows();
-        }
-      }
-
-      function logout(msg) {
-        sessionStorage.removeItem(AUTH_KEY);
-        // 이전 계정의 목록이 남아 다시 로그인했을 때 새로 불러오지 않는 문제 방지 → 목록·화면을 비움
+      // 이전 계정의 목록이 남아 다시 로그인했을 때 새로 불러오지 않는 문제 방지 → 목록·화면을 비움
+      function clearList() {
         workflows = [];
         $('wfList').textContent = '';
         $('apiList').textContent = '';
         $('apiBox').classList.add('d-none');
         $('wfSummary').textContent = '';
         setWfMsg('');
-        if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
-        render();
-        if (msg) showLoginMsg(msg, 'warning');
       }
 
-      // 구글 로그인 성공 → n8n에서 허용 여부 확인 후 NEMO 토큰 저장
-      async function onGoogle(res) {
-        showLoginMsg('확인 중…', 'body-secondary');
-        try {
-          const r = await fetch(N8N + LOGIN_PATH, {
-            method: 'POST', headers: BASE_HEADERS,
-            body: JSON.stringify({ credential: res.credential })
-          });
-          if (r.status === 401) return showLoginMsg('사용이 허용되지 않은 계정입니다.');
-          if (!r.ok) return showLoginMsg('로그인 서버 오류 (' + r.status + '). 잠시 후 다시 시도해 주세요.');
-          const d = await r.json();
-          if (!d.token) return showLoginMsg('로그인 응답이 올바르지 않습니다.');
-          sessionStorage.setItem(AUTH_KEY, JSON.stringify(d));
-          showLoginMsg('');
-          render();
-        } catch (e) {
-          showLoginMsg('로그인 서버에 연결할 수 없습니다. 서버(n8n)가 꺼져 있을 수 있습니다.');
+      // 화면 전환: 로그인 여부에 따라 로그인 안내 카드 / 워크플로 화면 (msg: 로그아웃 이유)
+      function render(auth, msg) {
+        $('loginBox').classList.toggle('d-none', !!auth);
+        $('appBox').classList.toggle('d-none', !auth);
+        if (!auth) {
+          clearList();
+          showLoginMsg(msg, 'warning');
+          return;
         }
+        showLoginMsg('');
+        if (!workflows.length) loadWorkflows();
       }
 
-      // 구글 로그인 버튼 표시 (라이브러리가 늦게 로드돼도 동작)
-      function initGoogle() {
-        if (isInApp) return;
-        google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onGoogle, auto_select: false });
-        google.accounts.id.renderButton($('gBtn'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ko' });
-      }
-      window.onGoogleLibraryLoad = initGoogle;
-
-      // 토큰을 붙여 n8n 웹훅에 요청. 만료·거절(401/403)되면 로그인 화면으로
+      // 토큰을 붙여 n8n 웹훅에 요청 (JSON). 만료·거절되면 NEMO_AUTH가 로그아웃시키고 err.authError
       async function callApi(path, data) {
-        const auth = readAuth();
-        if (!auth) { logout('로그인이 만료되었습니다. 다시 로그인해 주세요.'); throw new Error('login'); }
-        let r;
-        try {
-          r = await fetch(N8N + path, {
-            method: 'POST',
-            headers: Object.assign({ Authorization: 'Bearer ' + auth.token }, BASE_HEADERS),
-            body: JSON.stringify(data)
-          });
-        } catch (e) {
-          throw new Error('서버에 연결할 수 없습니다. 서버(n8n)가 꺼져 있을 수 있습니다.');
-        }
-        if (r.status === 401 || r.status === 403) { logout('인증이 거절되었습니다. 다시 로그인해 주세요.'); throw new Error('login'); }
+        const r = await AUTH.fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
         if (r.status === 404) throw new Error('n8n에 이 기능의 웹훅이 없거나 꺼져 있습니다.');
         if (!r.ok) {
           // n8n이 보낸 안내 문구({ error })가 있으면 그대로 보여 줌 (예: 보호된 워크플로)
@@ -311,7 +242,7 @@
         } catch (err) {
           sw.checked = !next;
           sw.disabled = false;
-          if (err.message !== 'login') setWfMsg(label + ' 실패: ' + err.message);
+          if (!err.authError) setWfMsg(label + ' 실패: ' + err.message);
         }
       }
 
@@ -325,7 +256,7 @@
           setWfMsg(workflows.length ? '' : '워크플로가 없습니다.', 'body-secondary');
           renderList();
         } catch (err) {
-          if (err.message !== 'login') setWfMsg(err.message);
+          if (!err.authError) setWfMsg(err.message);
         } finally {
           $('wfRefresh').disabled = false;
         }
@@ -340,12 +271,10 @@
         });
       });
 
-      $('logoutBtn').addEventListener('click', () => logout());
-
-      render();
+      // 로그인·로그아웃(헤더 👤, 다른 탭, 만료) 때마다 화면을 맞춤
+      AUTH.onChange(render);
+      render(AUTH.read(), '');
     })();
   </script>
-  <!-- 구글 로그인 (Google Identity Services, 로그인 버튼과 신원 토큰 발급) -->
-  <script src="https://accounts.google.com/gsi/client" async></script>
 </body>
 </html>

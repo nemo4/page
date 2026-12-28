@@ -2,11 +2,21 @@
 <html lang="ko" data-bs-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NEMO | 파일 업로드</title>
+  <meta name="description" content="허용된 구글 계정으로 로그인해 개인 n8n 서버에 파일을 올리고 조회 결과를 확인합니다.">
+
+  <!-- PWA 매니페스트 및 아이콘 설정 -->
+  <link rel="manifest" href="app/upload.json">
   <link rel="icon" type="image/png" href="logo.png">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <link rel="apple-touch-icon" href="app/upload-192.png">
+  <meta name="apple-mobile-web-app-title" content="파일 업로드">
+  <meta name="theme-color" content="#212529">
+
+  <!-- Bootstrap 5.3 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous" defer></script>
+
   <style>
     .drop {
       display: block; padding: 2.5rem 1rem; text-align: center; cursor: pointer;
@@ -30,28 +40,35 @@
   </style>
 </head>
 <body class="d-flex flex-column min-vh-100 bg-dark">
+
+  <!-- 공통 헤더: 메뉴·로고·도구 목록(TOOLS)은 layout.js에서만 수정 (defer 금지) -->
   <nemo-header></nemo-header>
   <script src="layout.js"></script>
 
   <main class="container flex-grow-1 py-3" style="max-width: 760px;">
-    <h1 class="display-6 fw-bold mb-3">파일 업로드</h1>
+    <section class="text-center mb-4 d-none">
+      <h1 class="display-6 fw-bold mb-2">파일 업로드</h1>
+      <p data-page-help class="text-body-secondary mx-auto mb-0" style="max-width: 520px;">
+        허용된 구글 계정으로 로그인하면 파일 1개(최대 200MB)를 개인 n8n 서버에 올리고, 서버의 조회 결과를 확인합니다. 확인이 끝나면 서버에 올린 파일은 바로 지웁니다.
+      </p>
+      <p data-page-help class="text-body-secondary mx-auto mb-0 small" style="max-width: 520px;">
+        로그인은 헤더의 👤 버튼으로 합니다. 올린 파일과 파일 이름은 이 도구의 n8n 서버로만 전달됩니다.
+      </p>
+    </section>
 
-    <!-- 로그인 전 -->
-    <section id="loginBox" class="card d-none">
+    <!-- 로그인 전: 로그인은 layout.js의 공용 로그인 레이어(헤더 👤 버튼과 같음) -->
+    <section id="loginBox" class="card bg-body-tertiary d-none">
       <div class="card-body text-center py-5">
-        <p class="mb-4">허용된 구글 계정으로 로그인하면 파일을 올릴 수 있습니다.</p>
-        <div id="gBtn" class="d-flex justify-content-center"></div>
-        <div id="loginMsg" class="alert alert-warning mt-4 mb-0 d-none" role="alert"></div>
+        <div class="fs-1 mb-2">📤</div>
+        <h2 class="h5 fw-bold mb-2">로그인이 필요합니다</h2>
+        <p class="text-body-secondary small mb-4">허용된 구글 계정만 사용할 수 있습니다.</p>
+        <button type="button" class="btn btn-primary" data-nemo-login>👤 로그인</button>
+        <div id="loginMsg" class="small mt-3 d-none" role="alert"></div>
       </div>
     </section>
 
-    <!-- 로그인 후 -->
+    <!-- 로그인 후 (계정·로그아웃은 헤더 👤 버튼) -->
     <section id="uploadBox" class="d-none">
-      <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-        <span id="userName" class="text-secondary text-truncate"></span>
-        <button type="button" id="logoutBtn" class="btn btn-sm btn-outline-secondary flex-shrink-0">로그아웃</button>
-      </div>
-
       <label class="drop mb-3" id="drop">
         <input type="file" id="fileInput" class="visually-hidden">
         <span class="d-block fs-5 fw-semibold">파일을 선택하세요</span>
@@ -67,16 +84,22 @@
     </section>
   </main>
 
+  <!-- 공통 푸터: layout.js에서만 수정 -->
   <nemo-footer></nemo-footer>
 
   <script>
-    const N8N = 'https://dennise-radiotoxic-uninimically.ngrok-free.dev/webhook';
-    const LOGIN_PATH = '/nemo-api/auth/login';
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch((err) => {
+        console.error('SW Error:', err);
+      });
+    }
+
+    // 로그인·토큰·n8n 주소는 layout.js의 NEMO_AUTH가 관리 (헤더 👤 버튼 → 공용 로그인 레이어)
+    const AUTH = window.NEMO_AUTH;
+    // 기존 n8n 워크플로 주소를 그대로 씀 (NEMO API '<분류>/<동작>' 규칙의 예외, AGENTS.md 참고)
     const UPLOAD_PATH = '/nemo-api/upload';
     const LIST_PATH = '/nemo-api/list';
     const DELETE_PATH = '/nemo-api/delete';
-    const CLIENT_ID = '105356089611-26mupglsjehr765pepd128jkj16ogv4b.apps.googleusercontent.com';
-    const AUTH_KEY = 'nemo.auth.v1'; // n8n.html과 같은 로그인 정보를 사용합니다.
     const MAX_SIZE = 200 * 1024 * 1024;
 
     const $ = id => document.getElementById(id);
@@ -84,78 +107,26 @@
     const btn = $('uploadBtn'), statusEl = $('status');
     let current = null; // 선택한 파일 (한 번에 1개)
     let busy = false;
-    let googleReady = false;
 
-    /* ---------- 로그인 ---------- */
-    function readAuth() {
-      try {
-        const s = JSON.parse(sessionStorage.getItem(AUTH_KEY) || 'null');
-        return s && s.token && s.exp * 1000 > Date.now() ? s : null;
-      } catch { return null; }
-    }
-
+    /* ---------- 로그인 화면 전환 ---------- */
     function showLoginMsg(text) {
-      $('loginMsg').textContent = text || '';
-      $('loginMsg').classList.toggle('d-none', !text);
+      const el = $('loginMsg');
+      el.textContent = text || '';
+      el.className = 'small mt-3' + (text ? ' text-warning' : ' d-none');
     }
 
-    function render(message) {
-      const auth = readAuth();
+    // 로그인 여부에 따라 로그인 안내 카드 / 업로드 화면 (msg: 로그아웃 이유)
+    function render(auth, msg) {
       $('loginBox').classList.toggle('d-none', !!auth);
       $('uploadBox').classList.toggle('d-none', !auth);
-      showLoginMsg(message);
-      if (auth) {
-        const name = auth.name || auth.email || '로그인됨';
-        $('userName').textContent =
-          auth.email && auth.email !== name ? `${name} (${auth.email})` : name;
-      } else if (googleReady) {
-        $('gBtn').replaceChildren();
-        google.accounts.id.renderButton($('gBtn'), {
-          theme: 'filled_blue', size: 'large', shape: 'pill',
-          text: 'signin_with', locale: 'ko'
-        });
+      showLoginMsg(auth ? '' : msg);
+      if (!auth && !busy) {
+        // 로그아웃하면 선택한 파일·결과를 비움
+        clearFile();
+        statusEl.textContent = '';
+        $('serverList').textContent = '';
       }
     }
-
-    function initGoogle() {
-      google.accounts.id.initialize({
-        client_id: CLIENT_ID, callback: onGoogle, auto_select: false
-      });
-      googleReady = true;
-      render();
-    }
-
-    async function onGoogle(res) {
-      showLoginMsg('계정을 확인하는 중…');
-      try {
-        const r = await fetch(N8N + LOGIN_PATH, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' },
-          body: JSON.stringify({ credential: res.credential })
-        });
-        if (r.status === 401) return showLoginMsg('허용되지 않은 계정입니다.');
-        if (!r.ok) throw new Error();
-        const auth = await r.json();
-        if (!auth.token) throw new Error();
-        sessionStorage.setItem(AUTH_KEY, JSON.stringify(auth));
-        render(readAuth() ? '' : '로그인 정보를 확인하지 못했습니다.');
-      } catch {
-        showLoginMsg('로그인 서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.');
-      }
-    }
-
-    function logout(message) {
-      try { sessionStorage.removeItem(AUTH_KEY); } catch {}
-      if (googleReady) google.accounts.id.disableAutoSelect();
-      $('serverList').textContent = '';
-      render(message);
-    }
-
-    $('logoutBtn').onclick = () => {
-      clearFile();
-      statusEl.textContent = '';
-      logout();
-    };
 
     /* ---------- 파일 선택 ---------- */
     const formatSize = n =>
@@ -179,7 +150,6 @@
       btn.disabled = busy || !current || current.done || current.blocked;
       btn.textContent = busy ? '처리 중…' : '업로드';
       input.disabled = busy;
-      $('logoutBtn').disabled = busy;
       drop.classList.toggle('disabled', busy);
       if (current) current.removeBtn.disabled = busy;
     }
@@ -235,17 +205,16 @@
       return Object.assign(new Error(message), { authError });
     }
 
-    // 1단계: 업로드
+    // 1단계: 업로드 (진행률을 보여 주려고 XHR 사용, 헤더는 NEMO_AUTH에서 받음)
     function upload(item) {
       return new Promise((resolve, reject) => {
-        const auth = readAuth();
-        if (!auth) return reject(fail('로그인이 만료되었습니다', true));
+        const headers = AUTH.headers();
+        if (!headers) return reject(fail('로그인이 만료되었습니다', true));
         const xhr = new XMLHttpRequest();
         const body = new FormData();
         body.append('file', item.file); // n8n 워크플로우의 필드 이름과 같아야 합니다.
-        xhr.open('POST', N8N + UPLOAD_PATH);
-        xhr.setRequestHeader('Authorization', 'Bearer ' + auth.token);
-        xhr.setRequestHeader('ngrok-skip-browser-warning', '1');
+        xhr.open('POST', AUTH.url(UPLOAD_PATH));
+        Object.keys(headers).forEach(k => xhr.setRequestHeader(k, headers[k]));
         xhr.upload.onprogress = e => {
           if (!e.lengthComputable) return;
           const percent = Math.round(e.loaded / e.total * 100);
@@ -254,8 +223,8 @@
         };
         xhr.onload = () => {
           let result = null;
-          try { result = JSON.parse(xhr.responseText); } catch {}
-          if (xhr.status >= 200 && xhr.status < 300 && result?.success) return resolve();
+          try { result = JSON.parse(xhr.responseText); } catch (e) { /* JSON이 아니면 무시 */ }
+          if (xhr.status >= 200 && xhr.status < 300 && result && result.success) return resolve();
           if (xhr.status === 401 || xhr.status === 403) return reject(fail('로그인이 필요합니다', true));
           if (xhr.status === 404) return reject(fail('업로드 주소를 찾을 수 없습니다'));
           if (xhr.status === 413) return reject(fail('서버의 파일 크기 제한을 넘었습니다'));
@@ -266,22 +235,9 @@
       });
     }
 
+    // 토큰을 붙여 요청 (만료·거절이면 NEMO_AUTH가 로그아웃시키고 err.authError)
     async function api(path, options = {}) {
-      const auth = readAuth();
-      if (!auth) throw fail('로그인이 만료되었습니다', true);
-      let r;
-      try {
-        r = await fetch(N8N + path, {
-          ...options,
-          cache: 'no-store',
-          headers: {
-            ...options.headers,
-            'Authorization': 'Bearer ' + auth.token,
-            'ngrok-skip-browser-warning': '1'
-          }
-        });
-      } catch { throw fail('서버에 연결할 수 없습니다'); }
-      if (r.status === 401 || r.status === 403) throw fail('로그인이 필요합니다', true);
+      const r = await AUTH.fetch(path, { ...options, cache: 'no-store' });
       if (!r.ok) throw fail(`HTTP ${r.status}`);
       return r;
     }
@@ -300,7 +256,7 @@
         body: JSON.stringify({ uploadFile })
       });
       const data = await r.json().catch(() => null);
-      if (!data?.success) throw fail(data?.result || '삭제 결과를 확인할 수 없습니다');
+      if (!data || !data.success) throw fail((data && data.result) || '삭제 결과를 확인할 수 없습니다');
     }
 
     /* ---------- 업로드 → 리스트 조회 → 삭제 ---------- */
@@ -346,7 +302,8 @@
         busy = false;
         refresh();
       }
-      if (authLost) logout('로그인이 만료되었습니다. 다시 로그인하세요.');
+      // 업로드(XHR) 중 토큰이 거절됐으면 여기서 로그아웃 (fetch 요청은 NEMO_AUTH가 이미 로그아웃함)
+      if (authLost) AUTH.logout('로그인이 만료되었습니다. 다시 로그인하세요.');
     };
 
     input.onchange = () => { selectFile(input.files); input.value = ''; };
@@ -359,10 +316,9 @@
       selectFile(e.dataTransfer.files);
     });
 
-    render();
+    // 로그인·로그아웃(헤더 👤, 다른 탭, 만료) 때마다 화면을 맞춤
+    AUTH.onChange(render);
+    render(AUTH.read(), '');
   </script>
-  <script src="https://accounts.google.com/gsi/client" async
-          onload="initGoogle()"
-          onerror="showLoginMsg('구글 로그인을 불러오지 못했습니다. 새로고침해 주세요.')"></script>
 </body>
 </html>

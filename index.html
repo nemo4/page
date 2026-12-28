@@ -124,7 +124,8 @@
 
       const hub = window.NEMO_HUB;
       if (!hub) return;
-      const tools = hub.tools;
+      // 지금 보여 줄 도구 (관리 도구는 로그인했을 때만, render()에서 매번 다시 계산)
+      let tools = hub.tools.filter(hub.isVisible);
 
       const toolCount = document.getElementById('toolCount');
       const toolSearch = document.getElementById('toolSearch');
@@ -140,7 +141,6 @@
       const storageNote = document.getElementById('storageNote');
 
       let activeCategory = '전체';
-      toolCount.textContent = String(tools.length);
 
       function findTool(id) {
         return tools.find((t) => t.id === id);
@@ -282,6 +282,11 @@
       }
 
       function render() {
+        tools = hub.tools.filter(hub.isVisible);
+        toolCount.textContent = String(tools.length);
+        // 로그아웃으로 '관리' 분류가 사라졌으면 전체로 되돌림
+        if (activeCategory !== '전체' && !tools.some((t) => t.category === activeCategory)) activeCategory = '전체';
+
         const data = hub.readStore();
         const favIds = data.favorites.filter((id) => findTool(id));
         const q = toolSearch.value.trim().toLowerCase();
@@ -321,6 +326,8 @@
       // 다른 탭에서 즐겨찾기를 바꿨거나, 뒤로 가기로 돌아왔을 때(bfcache) 최신 상태로 다시 그림
       window.addEventListener('storage', (e) => { if (e.key === 'nemo.hub.v1') render(); });
       window.addEventListener('pageshow', (e) => { if (e.persisted) render(); });
+      // 관리자 로그인·로그아웃하면 관리 도구 카드를 보이거나 숨김
+      if (window.NEMO_AUTH) window.NEMO_AUTH.onChange(() => render());
 
       render();
     })();
