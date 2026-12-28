@@ -2,7 +2,7 @@
  * NEMO 공통 레이아웃 (index.html / link.html / qr.html / json.html / chat.html / radio.html / n8n.html / exif.html / camera.html / privacy.html 공용)
  * - 도구 목록(TOOLS), 헤더 메뉴, 푸터, 로고 SVG 심볼은 이 파일에서만 수정합니다.
  * - 새 도구 추가: 페이지를 만들고 아래 TOOLS 배열에 한 줄만 추가하면
- *   메인 카드·헤더 메뉴·푸터에 자동으로 반영됩니다.
+ *   메인 카드·헤더 메뉴(nav: true)에 자동으로 반영됩니다. (푸터에는 도구 목록을 두지 않음)
  * - 사용법:
  *   1) <body> 바로 아래 (defer 금지: 본문보다 먼저 그려야 헤더 깜빡임이 없음)
  *        <nemo-header></nemo-header>
